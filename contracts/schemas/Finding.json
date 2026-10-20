@@ -130,6 +130,12 @@
     },
     "explanation": {
       "type": "string"
+    },
+    "source_locator": {
+      "anyOf": [
+        {"type": "object", "additionalProperties": {"type": ["string", "number", "boolean"]}},
+        {"type": "null"}
+      ]
     }
   },
   "required": [

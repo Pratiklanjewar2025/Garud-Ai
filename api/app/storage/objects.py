@@ -41,6 +41,17 @@ def upload_encrypted(path: str, digest: str) -> str:
     return key
 
 
+def upload_artifact(raw: bytes, run_id: str, kind: str) -> tuple[str, str]:
+    """Encrypt a versioned analyzer artifact under its run; return key and cleartext hash."""
+    digest = hashlib.sha256(raw).hexdigest()
+    key = f"runs/{run_id}/{kind}/{digest}.enc"
+    nonce = os.urandom(12)
+    cipher = Cipher(algorithms.AES(settings().artifact_key), modes.GCM(nonce)).encryptor()
+    blob = nonce + cipher.update(raw) + cipher.finalize() + cipher.tag
+    client().put_object(settings().minio_bucket, key, io.BytesIO(blob), len(blob), content_type="application/octet-stream")
+    return key, digest
+
+
 def read_decrypted(key: str, expected_sha256: str, max_bytes: int | None = None) -> bytes:
     cfg = settings()
     max_bytes = max_bytes or cfg.max_apk_bytes

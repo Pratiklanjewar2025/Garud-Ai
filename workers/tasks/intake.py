@@ -2,26 +2,21 @@
 import hashlib
 from uuid import UUID, uuid4
 
-from celery import Celery
-from celery.exceptions import Retry
 from psycopg.types.json import Jsonb
 
-from api.app.config import settings
 from api.app.db import connection, event, utcnow
 from api.app.storage.objects import read_decrypted
-
-app = Celery("garud", broker=settings().redis_url, backend=settings().redis_url)
-app.conf.update(task_serializer="json", accept_content=["json"], result_serializer="json",
-                task_acks_late=True, worker_prefetch_multiplier=1, task_time_limit=180,
-                task_soft_time_limit=150, beat_schedule={"dispatch-intake": {"task": "garud.dispatch", "schedule": 3.0}})
-
+from workers.celery_app import app
 
 @app.task(name="garud.dispatch")
 def dispatch():
     with connection() as conn:
-        rows = conn.execute("SELECT id,run_id FROM outbox_events WHERE event_type='intake.queued' AND published_at IS NULL ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED").fetchall()
+        rows = conn.execute("SELECT id,run_id,event_type FROM outbox_events WHERE event_type IN ('intake.queued','static.queued') AND published_at IS NULL ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED").fetchall()
         for row in rows:
-            process_intake.apply_async(args=[str(row["run_id"])], task_id=f"intake-{row['run_id']}")
+            if row["event_type"] == "intake.queued":
+                process_intake.apply_async(args=[str(row["run_id"])], task_id=f"intake-{row['run_id']}")
+            else:
+                process_static.apply_async(args=[str(row["run_id"])], task_id=f"static-{row['run_id']}")
             conn.execute("UPDATE outbox_events SET published_at=%s WHERE id=%s", (utcnow(), row["id"]))
     return len(rows)
 
@@ -58,8 +53,11 @@ def process_intake(self, run_id: str):
         conn.execute("INSERT INTO evidence_artifacts (id,case_id,run_id,schema_version,kind,observation_kind,sha256,byte_length,mime,object_key,source_tool,tool_version,source_locator,chain_event_id,validation_result,created_at,updated_at) VALUES (%s,%s,%s,'1.0.0','apk_intake','static',%s,%s,'application/vnd.android.package-archive',%s,'garud-intake','1.0.0',%s,NULL,'verified',%s,%s) ON CONFLICT (run_id,kind) DO NOTHING",
                      (evidence_id, run["case_id"], run_uuid, run["sha256"], len(raw), run["object_key"], Jsonb({"sample_id": str(run["sample_id"])}), now, now))
         conn.execute("UPDATE analysis_stage_runs SET state='completed',coverage_status='complete',updated_at=%s WHERE run_id=%s AND stage='intake'", (now, run_uuid))
-        conn.execute("UPDATE analysis_runs SET status='partial',ended_at=%s,updated_at=%s WHERE id=%s", (now, now, run_uuid))
-        conn.execute("UPDATE investigations SET status='partial',coverage_status='partial',updated_at=%s WHERE id=%s", (now, run["investigation_id"]))
+        conn.execute("INSERT INTO analysis_stage_runs (id,run_id,stage,state,retry_no,coverage_status,created_at,updated_at) VALUES (%s,%s,'static','pending',0,'not_run',%s,%s) ON CONFLICT (run_id,stage,retry_no) DO NOTHING", (uuid4(), run_uuid, now, now))
+        conn.execute("UPDATE investigations SET status='static',coverage_status='partial',updated_at=%s WHERE id=%s", (now, run["investigation_id"]))
         event(conn, run["case_id"], run_uuid, "intake", "completed", payload={"sha256": run["sha256"]})
-        event(conn, run["case_id"], run_uuid, "static", "unsupported", payload={"reason": "Static scanner is scheduled for Phase 02"})
-    return "partial"
+        event(conn, run["case_id"], run_uuid, "static", "pending", "static.queued")
+    return "static-queued"
+
+
+from workers.tasks.static import process_static  # noqa: E402 - register on the shared Celery app

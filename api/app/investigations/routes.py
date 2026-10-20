@@ -46,7 +46,7 @@ def create_run(conn, user_id, case_id, sample_id, trace_id):
     now, inv_id, run_id = utcnow(), uuid4(), uuid4()
     conn.execute("INSERT INTO investigations (id,case_id,sample_id,latest_run_id,status,coverage_status,created_at,updated_at) VALUES (%s,%s,%s,NULL,'queued','not_run',%s,%s)",
                  (inv_id, case_id, sample_id, now, now))
-    conn.execute("INSERT INTO analysis_runs (id,case_id,sample_id,investigation_id,analyzer_profile,tool_versions,sandbox_profile,trace_id,status,created_at,updated_at) VALUES (%s,%s,%s,%s,'intake-v1',%s,NULL,%s,'pending',%s,%s)",
+    conn.execute("INSERT INTO analysis_runs (id,case_id,sample_id,investigation_id,analyzer_profile,tool_versions,sandbox_profile,trace_id,status,created_at,updated_at) VALUES (%s,%s,%s,%s,'intake-static-v1',%s,NULL,%s,'pending',%s,%s)",
                  (run_id, case_id, sample_id, inv_id, Jsonb({"garud_intake": "1.0.0"}), trace_id, now, now))
     conn.execute("UPDATE investigations SET latest_run_id=%s WHERE id=%s", (run_id, inv_id))
     conn.execute("INSERT INTO analysis_stage_runs (id,run_id,stage,state,retry_no,coverage_status,created_at,updated_at) VALUES (%s,%s,'intake','pending',0,'not_run',%s,%s)",
@@ -202,22 +202,101 @@ def investigation(investigation_id: UUID, request: Request, user=Depends(current
 @router.post("/investigations/{investigation_id}/cancel")
 def cancel(investigation_id: UUID, request: Request, user=Depends(current_user), conn=Depends(get_db)):
     row = owned_investigation(conn, user["id"], investigation_id)
-    if row["status"] not in ("queued", "intake"):
-        raise Problem(409, "STATE_CONFLICT", "Only queued or running intake can be cancelled")
+    if row["status"] not in ("queued", "intake", "static"):
+        raise Problem(409, "STATE_CONFLICT", "Only queued or running analysis can be cancelled")
     conn.execute("UPDATE investigations SET status='cancelled',updated_at=%s WHERE id=%s", (utcnow(), investigation_id))
     conn.execute("UPDATE analysis_runs SET status='skipped',ended_at=%s,updated_at=%s WHERE id=%s AND status IN ('pending','running')",
                  (utcnow(), utcnow(), row["latest_run_id"]))
-    conn.execute("UPDATE analysis_stage_runs SET state='skipped',coverage_status='not_run',updated_at=%s WHERE run_id=%s AND stage='intake' AND state IN ('pending','running')",
+    conn.execute("UPDATE analysis_stage_runs SET state='skipped',coverage_status='not_run',updated_at=%s WHERE run_id=%s AND stage IN ('intake','static') AND state IN ('pending','running')",
                  (utcnow(), row["latest_run_id"]))
-    event(conn, row["case_id"], row["latest_run_id"], "intake", "skipped", "investigation.cancelled")
+    event(conn, row["case_id"], row["latest_run_id"], "static" if row["status"] == "static" else "intake", "skipped", "investigation.cancelled")
     audit(conn, user["id"], row["case_id"], "investigation.cancel", "investigation", investigation_id)
     return envelope(request, {"id": investigation_id, "status": "cancelled"})
 
 
+@router.post("/investigations/{investigation_id}/static", status_code=202)
+def queue_static(investigation_id: UUID, request: Request, idempotency_key: str | None = Header(None),
+                 user=Depends(current_user), conn=Depends(get_db)):
+    rate_limit(f"static:{user['id']}", 30, 3600)
+    if not idempotency_key or len(idempotency_key) > 128:
+        raise Problem(422, "IDEMPOTENCY_REQUIRED", "Valid Idempotency-Key header required")
+    row = owned_investigation(conn, user["id"], investigation_id)
+    run_id = row["latest_run_id"]
+    conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (f"static:{run_id}",))
+    prior = conn.execute("SELECT state FROM analysis_stage_runs WHERE run_id=%s AND stage='static'", (run_id,)).fetchone()
+    if prior:
+        return envelope(request, {"analysis_run_id": run_id, "status": prior["state"]})
+    intake = conn.execute("SELECT state FROM analysis_stage_runs WHERE run_id=%s AND stage='intake'", (run_id,)).fetchone()
+    if row["status"] != "partial" or not intake or intake["state"] != "completed":
+        raise Problem(409, "STATE_CONFLICT", "Verified intake required before static analysis")
+    now = utcnow()
+    conn.execute("INSERT INTO analysis_stage_runs (id,run_id,stage,state,retry_no,coverage_status,created_at,updated_at) VALUES (%s,%s,'static','pending',0,'not_run',%s,%s)",
+                 (uuid4(), run_id, now, now))
+    conn.execute("UPDATE investigations SET status='static',updated_at=%s WHERE id=%s", (now, investigation_id))
+    event(conn, row["case_id"], run_id, "static", "pending", "static.queued")
+    audit(conn, user["id"], row["case_id"], "static.queue", "analysis_run", run_id)
+    return envelope(request, {"analysis_run_id": run_id, "status": "pending"})
+
+
+def static_record(conn, row):
+    return conn.execute("SELECT * FROM static_results WHERE run_id=%s", (row["latest_run_id"],)).fetchone()
+
+
+def static_view(request, conn, run_id, result, field, empty, kind):
+    if not result:
+        return envelope(request, {"schema_version": "1.0.0", "status": "pending", "reason": "Static analysis has not completed", "items": empty, "evidence_ids": []})
+    refs = conn.execute("SELECT id FROM evidence_artifacts WHERE run_id=%s AND kind=%s", (run_id, kind)).fetchall()
+    return envelope(request, {"schema_version": result["schema_version"], "status": result["status"], "reason": result["reason"],
+                              "items": result[field], "gaps": result["gaps"], "tool_versions": result["tool_versions"],
+                              "evidence_ids": [ref["id"] for ref in refs]})
+
+
+@router.get("/investigations/{investigation_id}/metadata")
+def metadata(investigation_id: UUID, request: Request, user=Depends(current_user), conn=Depends(get_db)):
+    row = owned_investigation(conn, user["id"], investigation_id)
+    return static_view(request, conn, row["latest_run_id"], static_record(conn, row), "metadata", {}, "static_profile")
+
+
+@router.get("/investigations/{investigation_id}/permissions")
+def permissions(investigation_id: UUID, request: Request, user=Depends(current_user), conn=Depends(get_db)):
+    row = owned_investigation(conn, user["id"], investigation_id)
+    return static_view(request, conn, row["latest_run_id"], static_record(conn, row), "permissions", [], "static_manifest")
+
+
+@router.get("/investigations/{investigation_id}/components")
+def components(investigation_id: UUID, request: Request, user=Depends(current_user), conn=Depends(get_db)):
+    row = owned_investigation(conn, user["id"], investigation_id)
+    return static_view(request, conn, row["latest_run_id"], static_record(conn, row), "components", [], "static_manifest")
+
+
+@router.get("/investigations/{investigation_id}/certificates")
+def certificates(investigation_id: UUID, request: Request, user=Depends(current_user), conn=Depends(get_db)):
+    row = owned_investigation(conn, user["id"], investigation_id)
+    result = static_record(conn, row)
+    certs = conn.execute("SELECT id,sample_id,run_id,case_id,scheme,fingerprint_sha256,subject,issuer,valid_from,valid_until,verification_status,evidence_id,created_at FROM certificates WHERE run_id=%s ORDER BY fingerprint_sha256", (row["latest_run_id"],)).fetchall()
+    certs = [{"schema_version": "1.0.0", **{k: cert[k] for k in ("id", "sample_id", "run_id", "case_id", "scheme", "fingerprint_sha256", "subject", "issuer", "valid_from", "valid_until", "verification_status", "created_at")},
+              "evidence_ids": [cert["evidence_id"]] if cert["evidence_id"] else []} for cert in certs]
+    return envelope(request, {"schema_version": "1.0.0", "status": result["status"] if result else "pending",
+                              "verification": result["signing"] if result else {"status": "unknown", "reason": "Not run"},
+                              "items": certs, "gaps": result["gaps"] if result else []})
+
+
+@router.get("/investigations/{investigation_id}/resources")
+def resources(investigation_id: UUID, request: Request, user=Depends(current_user), conn=Depends(get_db)):
+    row = owned_investigation(conn, user["id"], investigation_id)
+    result = static_record(conn, row)
+    refs = conn.execute("SELECT id FROM evidence_artifacts WHERE run_id=%s AND kind IN ('static_resources','static_indicators') ORDER BY kind", (row["latest_run_id"],)).fetchall() if result else []
+    return envelope(request, {"schema_version": "1.0.0", "status": result["status"] if result else "pending",
+                              "items": result["resources"] if result else {}, "indicators": result["indicators"] if result else [],
+                              "gaps": result["gaps"] if result else [], "evidence_ids": [ref["id"] for ref in refs]})
+
+
 @router.get("/investigations/{investigation_id}/findings")
+@router.get("/investigations/{investigation_id}/static-findings")
 def findings(investigation_id: UUID, request: Request, user=Depends(current_user), conn=Depends(get_db)):
-    owned_investigation(conn, user["id"], investigation_id)
-    return envelope(request, [])
+    row = owned_investigation(conn, user["id"], investigation_id)
+    rows = conn.execute("SELECT f.*,COALESCE(array_agg(fe.evidence_id) FILTER (WHERE fe.evidence_id IS NOT NULL),'{}') AS evidence_ids FROM findings f LEFT JOIN finding_evidence fe ON fe.finding_id=f.id WHERE f.run_id=%s GROUP BY f.id ORDER BY f.created_at,f.id", (row["latest_run_id"],)).fetchall()
+    return envelope(request, [{"schema_version": r["schema_version"], **{k: r[k] for k in ("id", "case_id", "run_id", "rule_id", "title", "observation_kind", "status", "severity", "confidence", "tool_version", "explanation", "limitations", "source_locator", "created_at", "evidence_ids")}} for r in rows])
 
 
 @router.get("/investigations/{investigation_id}/evidence")
@@ -229,20 +308,24 @@ def evidence(investigation_id: UUID, request: Request, user=Depends(current_user
 
 
 @router.get("/evidence/{evidence_id}/download")
-def download(evidence_id: UUID, user=Depends(current_user), conn=Depends(get_db)):
+def download(evidence_id: UUID, x_sensitive_export_reason: str | None = Header(None), user=Depends(current_user), conn=Depends(get_db)):
     item = conn.execute("SELECT e.* FROM evidence_artifacts e JOIN cases c ON c.id=e.case_id WHERE e.id=%s AND c.owner_id=%s",
                         (evidence_id, user["id"])).fetchone()
     if not item:
         raise Problem(404, "NOT_FOUND", "Evidence not found")
+    if item["kind"] == "static_manifest" and (not x_sensitive_export_reason or not 8 <= len(x_sensitive_export_reason) <= 200):
+        raise Problem(422, "EXPORT_REASON_REQUIRED", "Manifest export requires an explicit reason (8-200 characters)")
     rate_limit(f"download:{user['id']}", 30)
     try:
         raw = read_decrypted(item["object_key"], item["sha256"], item["byte_length"])
     except Exception:
         raise Problem(503, "ARTIFACT_UNAVAILABLE", "Evidence artifact unavailable", retryable=True)
-    audit(conn, user["id"], item["case_id"], "evidence.download", "evidence", evidence_id)
+    audit(conn, user["id"], item["case_id"], "evidence.download", "evidence", evidence_id,
+          {"sensitive_export_reason": x_sensitive_export_reason} if item["kind"] == "static_manifest" else None)
     stream = io.BytesIO(raw)
+    suffix = ".apk" if item["kind"] == "apk_intake" else ".xml" if item["mime"] == "application/xml" else ".json"
     return StreamingResponse(iter(lambda: stream.read(1024 * 1024), b""), media_type=item["mime"],
-                             headers={"Content-Disposition": f'attachment; filename="evidence-{evidence_id}.apk"',
+                             headers={"Content-Disposition": f'attachment; filename="evidence-{evidence_id}{suffix}"',
                                       "Cache-Control": "no-store", "Content-Length": str(len(raw))})
 
 

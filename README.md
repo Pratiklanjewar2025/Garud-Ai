@@ -1,10 +1,10 @@
 # GARUD-AI
 
-Phase 01 adds an authenticated APK intake and durable job pipeline to the Phase 00 contracts. Intake verifies the stored file; static and dynamic malware analysis remain later phases. The approved roadmap lives in [GARUD-AI-IMPLEMENTATION-PLAN/README.md](GARUD-AI-IMPLEMENTATION-PLAN/README.md).
+Phase 02 adds an evidence-producing structural APK scanner to the authenticated Phase 01 intake pipeline. It decodes identity, manifest components, permissions, bounded resources, redacted indicators and APK signatures. Runtime behavior and malware verdicts remain later phases. The approved roadmap lives in [GARUD-AI-IMPLEMENTATION-PLAN/README.md](GARUD-AI-IMPLEMENTATION-PLAN/README.md).
 
-## Phase 01 core
+## Phase 01–02 core
 
-The `core` Compose profile runs React, a reverse proxy, FastAPI, Celery worker and beat, PostgreSQL with pgvector, Redis, and MinIO. APKs are validated as bounded ZIP archives, encrypted before quarantine storage, identified by SHA-256, and attached to separate case custody records. The worker writes versioned intake evidence and marks analysis coverage `partial`. It never executes APK content.
+The `core` Compose profile runs React, a reverse proxy, FastAPI, Celery worker and beat, PostgreSQL with pgvector, Redis, and MinIO. APKs are validated as bounded ZIP archives, encrypted before quarantine storage, identified by SHA-256, and attached to separate case custody records. The worker writes versioned intake and static evidence. Overall coverage remains `partial` until later dynamic phases. APK content is never executed.
 
 Copy `infra/env.example` to `.env` at the repository root and replace every `replace-` value with independent random secrets. `ARTIFACT_ENCRYPTION_KEY` must be base64 of exactly 32 random bytes; `JWT_SIGNING_KEY` must be at least 32 characters. Keep `.env` private. Then run:
 
@@ -23,12 +23,13 @@ $plain | docker compose --env-file .env -f infra/compose.yaml exec -T api python
 Remove-Variable plain
 ```
 
-Open `http://localhost:4173`. Sign in, upload an authorized APK, and follow intake progress. The encrypted object store and database use persistent Docker volumes. For a synthetic and an authorized real APK smoke test, run `python tests/phase01_smoke.py path/to/authorized.apk`. The local APK remains ignored by Git. See [Phase 01 handoff](docs/phase-01-handoff.md) for tested results and limitations.
+Open `http://localhost:4173`. Sign in, upload an authorized APK, and follow intake plus static progress. Existing Phase 01 cases offer a **Run static scan** action. The encrypted object store and database use persistent Docker volumes. Run `python tests/phase01_smoke.py` for the intake regression and `python tests/phase02_smoke.py path/to/authorized.apk` for structural analysis. The local APK remains ignored by Git. See [Phase 02 handoff](docs/phase-02-handoff.md) for tested results and limitations.
 
 ## Phase 0 contents
 
 - `contracts/schemas/`: JSON Schema 2020-12 records, version `1.0.0`.
 - `contracts/openapi-phase01.json`: generated and validated real API routes; `contracts/openapi.yaml` retains the Phase 00 preview contract.
+- `contracts/openapi-phase02.json`: generated and validated static analysis routes; earlier contract snapshots remain available.
 - `contracts/openapi.yaml`: mock read interface and Phase 1 endpoint contracts.
 - `api/mock_app.py`: read-only FastAPI fixture server with an environment-supplied preview token.
 - `frontend/`: typed React investigation preview backed by the mock API.

@@ -40,7 +40,7 @@ def test_fixture_schema(name, file, collection):
 
 
 def test_all_schema_documents_are_valid():
-    assert len(list(SCHEMAS.glob("*.json"))) == 10
+    assert len(list(SCHEMAS.glob("*.json"))) == 11
     for path in SCHEMAS.glob("*.json"):
         jsonschema.Draft202012Validator.check_schema(load(path))
 

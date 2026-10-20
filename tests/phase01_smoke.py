@@ -33,7 +33,7 @@ def request(method, path, *, token=None, body=None, content_type=None, headers=N
     try:
         with urllib.request.urlopen(req, timeout=15) as response:
             raw = response.read()
-            return response.status, json.loads(raw) if response.headers.get_content_type() != "application/vnd.android.package-archive" else raw
+            return response.status, json.loads(raw) if response.headers.get_content_type() in ("application/json", "application/problem+json") else raw
     except urllib.error.HTTPError as exc:
         raw = exc.read()
         try:
@@ -98,7 +98,7 @@ with connection() as conn:
 
 def main():
     check(request("GET", "/ready")[0] == 200, "core readiness")
-    check(db_scalar("SELECT version_num FROM alembic_version") == "0003_pgvector", "database migration at head")
+    check(db_scalar("SELECT version_num FROM alembic_version") == "0004_static_profile", "database migration at head")
     check(db_scalar("SELECT count(*) FROM pg_extension WHERE extname='vector'") == "1", "pgvector extension active")
     first, second = account(), account()
     a, b = first["access_token"], second["access_token"]
@@ -126,8 +126,8 @@ def main():
         time.sleep(2)
     check(status == 200 and body["data"]["status"] == "partial", "background intake reached partial coverage")
     status, body = request("GET", f"/api/v1/investigations/{inv}/evidence", token=a)
-    check(status == 200 and len(body["data"]) == 1, "canonical evidence persisted")
-    item = body["data"][0]
+    check(status == 200 and any(e["kind"] == "apk_intake" for e in body["data"]), "canonical intake evidence persisted")
+    item = next(e for e in body["data"] if e["kind"] == "apk_intake")
     check("object_key" not in item and item["validation_result"] == "verified", "public evidence scoped and verified")
     schema = json.loads((ROOT / "contracts/schemas/Evidence.json").read_text())
     code = """import json,sys
@@ -203,8 +203,9 @@ with connection() as conn:
             time.sleep(2)
         check(state == 200 and progress["data"]["status"] == "partial", "real APK intake completed without executing it")
         state, evidence_body = request("GET", f"/api/v1/investigations/{real_id}/evidence", token=b)
-        check(state == 200 and evidence_body["data"][0]["sha256"] == hashlib.sha256(raw).hexdigest(), "real APK evidence hash verified")
-        real_evidence_id = evidence_body["data"][0]["id"]
+        intake_item = next(e for e in evidence_body["data"] if e["kind"] == "apk_intake")
+        check(state == 200 and intake_item["sha256"] == hashlib.sha256(raw).hexdigest(), "real APK evidence hash verified")
+        real_evidence_id = intake_item["id"]
         compose_action("restart", "api")
         for _ in range(15):
             try:

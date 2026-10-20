@@ -12,3 +12,50 @@
 .app{display:flex;flex-direction:column}
 .app>main{flex:1;width:100%}
 .notice{overflow-wrap:anywhere}
+.static-panel{margin-top:22px;min-height:300px}
+.static-panel .panel-head{align-items:center}
+.static-panel .panel-head h2{overflow-wrap:anywhere}
+.tab-list{display:flex;gap:4px;padding:10px 22px;border-bottom:1px solid #273750;overflow-x:auto;scrollbar-color:#34516d transparent}
+.tab-list button{flex:0 0 auto;border:0;border-radius:8px;background:transparent;color:#9fb4d1;font-size:13px;font-weight:700;padding:10px 15px}
+.tab-list button:hover,.tab-list button.active{background:#193858;color:#dffbff}
+.tab-list button.active{box-shadow:inset 0 -2px #22d3ee}
+.static-body{padding:24px;animation:panel-enter .2s ease both}
+.stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.stat-grid>div{border:1px solid #2b4562;background:#0b1830;border-radius:12px;padding:16px;min-width:0}
+.stat-grid span{display:block;color:#91a8c8;font-size:11px;text-transform:uppercase;letter-spacing:.12em;margin-bottom:10px}
+.stat-grid strong{font-size:15px;line-height:1.4}
+.static-note{margin-top:18px;padding:15px 17px;border-radius:10px;background:#0b1c31;border:1px solid #254e6a;color:#b8cde2;font-size:13px;line-height:1.6}
+.coverage{margin-top:18px;border-left:3px solid #e8ad52;background:#211c1b;border-radius:8px;padding:16px 18px;color:#f0d9b7;font-size:13px}
+.coverage ul{padding-left:20px;margin-bottom:0;line-height:1.7}
+.record-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.record{min-width:0;background:#0c172b;border:1px solid #2e4260;border-radius:11px;padding:14px;display:flex;align-items:flex-start;flex-direction:column;gap:9px;margin-bottom:10px}
+.record strong{font-size:13px;line-height:1.5}
+.record small{font-size:11px;color:#9fb5d0;line-height:1.5;overflow-wrap:anywhere}
+.record .kind{display:inline-block}
+.evidence-details{margin:18px 24px;border:1px solid #2e4260;border-radius:10px}
+.evidence-details summary{cursor:pointer;padding:14px 16px;color:#d7e9fa;font-weight:700;display:flex;justify-content:space-between}
+.evidence-details summary span{color:#8fa9c8}
+.evidence-details .artifact{margin-top:0}
+.static-body .evidence-details{margin:20px 0}
+.export-label{display:flex;flex-direction:column;gap:7px;width:100%;color:#a9bddb;font-size:12px;font-weight:700}
+.export-label input{width:100%}
+.verification{padding:18px;border:1px solid #8a6541;background:#241d19;border-radius:10px;display:flex;flex-direction:column;gap:7px;margin-bottom:16px;font-size:13px;color:#e8d2b3}
+.verification.valid{border-color:#327468;background:#102b2b;color:#a7e8d4}
+.scheme-list{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.result-count{color:#9fb5d0;font-size:12px;margin:0 0 14px}
+.result-card{background:#0b172b;border:1px solid #30445f;border-radius:12px;padding:18px;margin:0 0 12px}
+.result-card>div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.result-card h3{margin:15px 0 8px;font-size:17px}
+.result-card p{color:#bfd0e4;font-size:13px;line-height:1.6;margin:0 0 10px}
+.result-card small{display:block;color:#8fa8c8;font-size:11px;margin-top:6px;overflow-wrap:anywhere}
+.severity{font-size:11px;text-transform:uppercase;color:#f6d39e;background:#5b3b24;padding:5px 8px;border-radius:5px}
+.severity.high,.severity.critical{background:#652a38;color:#ffd4dc}
+.severity.info{background:#203f65;color:#9ddfff}
+.confidence{font-size:11px;color:#a6bfdc}
+.evidence-link{border:0;background:transparent;color:#69d9f5;padding:8px 0 0;font-size:12px;text-decoration:underline}
+.evidence-link{margin-right:12px}
+.inside{margin:18px 24px}
+@media(max-width:800px){.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.record-list{grid-template-columns:1fr}.static-body{padding:16px}.tab-list{padding:8px 14px}.stat-grid{gap:8px}.stat-grid>div{padding:12px}.stat-grid strong{font-size:13px}.phase-pill{max-width:160px;text-align:center;line-height:1.4}}
+@media(prefers-reduced-motion:no-preference){@keyframes panel-enter{from{opacity:.4;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}}
+@media(prefers-reduced-motion:reduce){.static-body{animation:none}.finding,.access-card button{transition:none}}

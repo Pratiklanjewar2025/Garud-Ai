@@ -1,9 +1,17 @@
+FROM python:3.13.9-slim@sha256:326df678c20c78d465db501563f3492d17c42a4afe33a1f2bf5406a1d56b0e86 AS wheels
+WORKDIR /build
+COPY api/requirements.txt /build/requirements.txt
+RUN pip wheel --no-cache-dir --wheel-dir /wheels -r /build/requirements.txt
+
 FROM python:3.13.9-slim@sha256:326df678c20c78d465db501563f3492d17c42a4afe33a1f2bf5406a1d56b0e86 AS runtime
 WORKDIR /app
 COPY api/requirements.txt /app/api/requirements.txt
-RUN pip install --no-cache-dir -r /app/api/requirements.txt && useradd --system --uid 10001 app
+COPY --from=wheels /wheels /wheels
+RUN apt-get update && apt-get install -y --no-install-recommends apksigner=35.0.2-1 && rm -rf /var/lib/apt/lists/* && pip install --no-cache-dir --no-index --find-links=/wheels -r /app/api/requirements.txt && rm -rf /wheels && useradd --system --uid 10001 app
 COPY api /app/api
 COPY workers /app/workers
+COPY analysis /app/analysis
+COPY contracts /app/contracts
 COPY db /app/db
 USER 10001
 EXPOSE 8000

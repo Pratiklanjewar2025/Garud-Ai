@@ -1,28 +1,29 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import type { EvidencePublic, Finding, Investigation, ObservationKind } from './contracts';
+import type { ApkMetadata, CertificateView, ComponentItem, EvidencePublic, Finding, Investigation, ObservationKind, PermissionItem, ResourceView, StaticView } from './contracts';
 import './core.css';
 
 type Tokens = { access_token: string; refresh_token: string; user?: { email: string } };
-type UploadResult = { investigation_id: string; sha256: string };
+type Tab = 'overview' | 'permissions' | 'components' | 'resources' | 'signing' | 'findings';
+const tabs: Tab[] = ['overview', 'permissions', 'components', 'resources', 'signing', 'findings'];
 
 export default function CoreApp() {
   const [tokens, setTokens] = useState<Tokens | null>(null);
   const tokenRef = useRef<Tokens | null>(null);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [title, setTitle] = useState('');
-  const [file, setFile] = useState<File | null>(null);
+  const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
+  const [title, setTitle] = useState(''); const [file, setFile] = useState<File | null>(null);
   const fileInput = useRef<HTMLInputElement | null>(null);
-  const [items, setItems] = useState<Investigation[]>([]);
-  const [selected, setSelected] = useState<Investigation | null>(null);
-  const [evidence, setEvidence] = useState<EvidencePublic[]>([]);
-  const [findings, setFindings] = useState<Finding[]>([]);
-  const [events, setEvents] = useState<Array<{ id: number; stage: string; status: string }>>([]);
-  const [filter, setFilter] = useState<'all' | ObservationKind>('all');
-  const [search, setSearch] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
+  const [items, setItems] = useState<Investigation[]>([]); const [selected, setSelected] = useState<Investigation | null>(null);
+  const [evidence, setEvidence] = useState<EvidencePublic[]>([]); const [findings, setFindings] = useState<Finding[]>([]);
+  const [metadata, setMetadata] = useState<StaticView<ApkMetadata> | null>(null);
+  const [permissions, setPermissions] = useState<StaticView<PermissionItem[]> | null>(null);
+  const [components, setComponents] = useState<StaticView<ComponentItem[]> | null>(null);
+  const [certificates, setCertificates] = useState<CertificateView | null>(null);
+  const [resources, setResources] = useState<ResourceView | null>(null);
+  const [events, setEvents] = useState<Array<{ event_id: number; stage: string; status: string }>>([]);
+  const [tab, setTab] = useState<Tab>('overview'); const [filter, setFilter] = useState<'all' | ObservationKind>('all');
+  const [search, setSearch] = useState(''); const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState(''); const [error, setError] = useState('');
+  const [exportReason, setExportReason] = useState('');
 
   function keep(value: Tokens | null) { tokenRef.current = value; setTokens(value); }
   const call = useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
@@ -30,10 +31,8 @@ export default function CoreApp() {
     let response = await make(tokenRef.current?.access_token || '');
     if (response.status === 401 && tokenRef.current?.refresh_token) {
       const refreshed = await fetch('/api/v1/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: tokenRef.current.refresh_token }) });
-      if (refreshed.ok) {
-        const next = { ...tokenRef.current, ...(await refreshed.json()).data };
-        keep(next); response = await make(next.access_token);
-      } else keep(null);
+      if (refreshed.ok) { const next = { ...tokenRef.current, ...(await refreshed.json()).data }; keep(next); response = await make(next.access_token); }
+      else keep(null);
     }
     if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.message || `Request failed (${response.status})`); }
     if (init.headers && 'Accept' in init.headers && init.headers.Accept === 'application/octet-stream') return response.blob() as T;
@@ -47,8 +46,12 @@ export default function CoreApp() {
     const update = async () => {
       try {
         const path = `/api/v1/investigations/${selected.id}`;
-        const [current, artifacts, results] = await Promise.all([call<Investigation>(path), call<EvidencePublic[]>(`${path}/evidence`), call<Finding[]>(`${path}/findings`)]);
-        if (!stopped) { setSelected(current); setEvidence(artifacts); setFindings(results); setItems(list => list.map(item => item.id === current.id ? current : item)); }
+        const [current, artifacts, results, identity, perms, comps, certs, res] = await Promise.all([
+          call<Investigation>(path), call<EvidencePublic[]>(`${path}/evidence`), call<Finding[]>(`${path}/findings`),
+          call<StaticView<ApkMetadata>>(`${path}/metadata`), call<StaticView<PermissionItem[]>>(`${path}/permissions`),
+          call<StaticView<ComponentItem[]>>(`${path}/components`), call<CertificateView>(`${path}/certificates`), call<ResourceView>(`${path}/resources`),
+        ]);
+        if (!stopped) { setSelected(current); setEvidence(artifacts); setFindings(results); setMetadata(identity); setPermissions(perms); setComponents(comps); setCertificates(certs); setResources(res); setItems(list => list.map(item => item.id === current.id ? current : item)); }
       } catch (caught) { if (!stopped) setError(caught instanceof Error ? caught.message : 'Refresh failed'); }
     };
     void update(); const timer = window.setInterval(update, 5000);
@@ -64,47 +67,66 @@ export default function CoreApp() {
         const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = '';
         while (!controller.signal.aborted) {
           const next = await reader.read(); if (next.done) break;
-          buffer += decoder.decode(next.value, { stream: true });
-          const frames = buffer.split('\n\n'); buffer = frames.pop() || '';
+          buffer += decoder.decode(next.value, { stream: true }); const frames = buffer.split('\n\n'); buffer = frames.pop() || '';
           for (const frame of frames) { const data = frame.split('\n').find(line => line.startsWith('data: ')); if (data) setEvents(list => [...list.slice(-29), JSON.parse(data.slice(6))]); }
         }
       } catch { /* polling remains active */ }
     };
     void consume(); return () => controller.abort();
   }, [selected?.id, tokens?.access_token]);
+
   async function login(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
-    try {
-      const response = await fetch('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
+    try { const response = await fetch('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
       const body = await response.json(); if (!response.ok) throw new Error(body.message || 'Login failed');
-      keep(body.data); setPassword(''); setMessage('Signed in. Upload an authorized APK to start intake.');
-    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Login failed'); }
-    finally { setBusy(false); }
+      keep(body.data); setPassword(''); setMessage('Signed in. Upload an authorized APK to begin.'); }
+    catch (caught) { setError(caught instanceof Error ? caught.message : 'Login failed'); } finally { setBusy(false); }
   }
   async function upload(event: React.FormEvent) {
     event.preventDefault(); if (!file) return; setBusy(true); setError(''); setMessage('Validating and storing APK…');
-    try {
-      const form = new FormData(); form.append('file', file); form.append('title', title || file.name);
-      const result = await call<UploadResult>('/api/v1/apks', { method: 'POST', body: form, headers: { 'Idempotency-Key': crypto.randomUUID() } });
-      setMessage(`Queued intake for SHA-256 ${result.sha256}.`); setFile(null); setTitle('');
-      if (fileInput.current) fileInput.current.value = '';
-      await refreshList(); setSelected(await call<Investigation>(`/api/v1/investigations/${result.investigation_id}`));
-    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Upload failed'); setMessage(''); }
-    finally { setBusy(false); }
+    try { const form = new FormData(); form.append('file', file); form.append('title', title || file.name);
+      const result = await call<{ investigation_id: string; sha256: string }>('/api/v1/apks', { method: 'POST', body: form, headers: { 'Idempotency-Key': crypto.randomUUID() } });
+      setMessage(`Intake and static inspection queued for SHA-256 ${result.sha256}.`); setFile(null); setTitle('');
+      if (fileInput.current) fileInput.current.value = ''; await refreshList();
+      setSelected(await call<Investigation>(`/api/v1/investigations/${result.investigation_id}`)); setTab('overview'); }
+    catch (caught) { setError(caught instanceof Error ? caught.message : 'Upload failed'); setMessage(''); } finally { setBusy(false); }
+  }
+  async function queueStatic() {
+    if (!selected) return; setBusy(true); setError('');
+    try { await call(`/api/v1/investigations/${selected.id}/static`, { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() } }); setMessage('Static inspection queued.'); }
+    catch (caught) { setError(caught instanceof Error ? caught.message : 'Could not queue scan'); } finally { setBusy(false); }
   }
   async function download(item: EvidencePublic) {
-    try {
-      const blob = await call<Blob>(`/api/v1/evidence/${item.id}/download`, { headers: { Accept: 'application/octet-stream' } });
-      const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = `evidence-${item.id}.apk`; anchor.click(); URL.revokeObjectURL(url);
-    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Download failed'); }
+    try { const headers: Record<string, string> = { Accept: 'application/octet-stream' };
+      if (item.kind === 'static_manifest') { if (exportReason.trim().length < 8) { setError('Enter a reason of at least 8 characters before exporting the manifest.'); return; } headers['X-Sensitive-Export-Reason'] = exportReason.trim(); }
+      const blob = await call<Blob>(`/api/v1/evidence/${item.id}/download`, { headers }); const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a'); anchor.href = url; anchor.download = `evidence-${item.id}${item.mime === 'application/xml' ? '.xml' : item.mime === 'application/json' ? '.json' : '.apk'}`; anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000); }
+    catch (caught) { setError(caught instanceof Error ? caught.message : 'Download failed'); }
   }
   async function logout() { try { await call('/api/v1/auth/logout', { method: 'POST' }); } catch { /* clear local tokens */ } keep(null); setSelected(null); setItems([]); setMessage('Signed out.'); }
+  function openEvidence(id: string) { const target = document.getElementById(`evidence-${id}`); const details = target?.parentElement as HTMLDetailsElement | null; if (details) details.open = true; target?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); }
   const visible = findings.filter(item => (filter === 'all' || item.observation_kind === filter) && `${item.title} ${item.rule_id}`.toLowerCase().includes(search.toLowerCase()));
-  return <div className="app"><header className="topbar"><div className="brand"><span className="brand-mark">◈</span><span>GARUD<span className="brand-ai">-AI</span></span></div><span className="phase-pill">PHASE 01 · SECURE INTAKE</span></header><main>
-    <div className="breadcrumbs">Workspace <span>/</span> Investigations</div><section className="hero"><div><div className="eyebrow">EVIDENCE OVER ASSUMPTIONS</div><h1>Investigation workspace</h1><p>Register an authorized APK, track verified intake, and inspect its evidence. Static and dynamic analysis are not available in this phase.</p></div><div className="hero-icon" aria-hidden="true">◇<span>G</span></div></section>
-    {!tokens ? <form className="access-card" onSubmit={login}><div><strong>Investigator sign in</strong><p>Use an account provisioned by the local operator.</p></div><label className="token-label">Email<input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label><label className="token-label">Password<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label><button disabled={busy}>Sign in</button></form> : <><div className="session-line"><span>Signed in as <strong>{tokens.user?.email || email}</strong></span><button type="button" onClick={logout}>Sign out</button></div><form className="access-card" onSubmit={upload}><div><strong>New APK intake</strong><p>ZIP structure and integrity are checked. Upload creates a private case and queued run.</p></div><label className="token-label">Case title<input value={title} maxLength={200} onChange={e => setTitle(e.target.value)} placeholder="Optional title" /></label><label className="token-label">Authorized APK<input ref={fileInput} type="file" accept=".apk,application/vnd.android.package-archive" onChange={e => setFile(e.target.files?.[0] || null)} required /></label><button disabled={busy || !file}>{busy ? 'Working…' : 'Upload APK'}</button></form></>}
+  const hasStatic = metadata && metadata.status !== 'pending';
+
+  return <div className="app"><header className="topbar"><div className="brand"><span className="brand-mark">◈</span><span>GARUD<span className="brand-ai">-AI</span></span></div><span className="phase-pill">PHASE 02 · STATIC INTELLIGENCE</span></header><main>
+    <div className="breadcrumbs">Workspace <span>/</span> Investigations {selected && <><span>/</span> {selected.id.slice(0, 8)}</>}</div>
+    <section className="hero"><div><div className="eyebrow">EVIDENCE OVER ASSUMPTIONS</div><h1>Investigation workspace</h1><p>Inspect APK identity, permissions, manifest components, resources and signing. Every finding links to static evidence. Runtime behavior remains unobserved.</p></div><div className="hero-icon" aria-hidden="true">◇<span>G</span></div></section>
+    {!tokens ? <form className="access-card" onSubmit={login}><div><strong>Investigator sign in</strong><p>Use an account provisioned by the local operator.</p></div><label className="token-label">Email<input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label><label className="token-label">Password<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label><button disabled={busy}>Sign in</button></form> : <><div className="session-line"><span>Signed in as <strong>{tokens.user?.email || email}</strong></span><button type="button" onClick={logout}>Sign out</button></div><form className="access-card" onSubmit={upload}><div><strong>New APK intake</strong><p>Upload creates a private case and a bounded static inspection.</p></div><label className="token-label">Case title<input value={title} maxLength={200} onChange={e => setTitle(e.target.value)} placeholder="Optional title" /></label><label className="token-label">Authorized APK<input ref={fileInput} type="file" accept=".apk,application/vnd.android.package-archive" onChange={e => setFile(e.target.files?.[0] || null)} required /></label><button disabled={busy || !file}>{busy ? 'Working…' : 'Upload APK'}</button></form></>}
     {error && <div className="notice error" role="alert">{error}</div>}{message && <div className="notice" role="status">{message}</div>}
-    {tokens && <div className="grid"><section className="panel"><div className="panel-head"><div><div className="eyebrow">CASE QUEUE</div><h2>Investigations</h2></div><span>{items.length} loaded</span></div>{items.length ? items.map(item => <button className={`finding ${selected?.id === item.id ? 'selected' : ''}`} key={item.id} onClick={() => { setSelected(item); setEvents([]); }}><span className="finding-line"><strong>Case {item.case_id.slice(0, 8)}</strong><span className="kind static">{item.status}</span></span><span className="finding-meta mono">{item.id}</span></button>) : <div className="empty">No cases yet. Upload an APK to begin.</div>}</section><section className="panel inspector"><div className="panel-head"><div><div className="eyebrow">INTAKE STATUS</div><h2>Evidence inspector</h2></div></div>{selected ? <><div className="artifact"><strong>{selected.status.toUpperCase()} · {selected.coverage_status} coverage</strong><span className="mono wrap">Run {selected.latest_run_id}</span><span>Intake confirms file identity only. No malware verdict is available.</span></div><h4>Evidence</h4>{evidence.length ? evidence.map(item => <div className="artifact" key={item.id}><strong>{item.kind} · {item.validation_result}</strong><span className="mono wrap">SHA-256 {item.sha256}</span><span>{item.byte_length} bytes · {item.source_tool} {item.tool_version}</span><button onClick={() => void download(item)}>Download scoped artifact</button></div>) : <div className="empty small">No verified evidence yet.</div>}<h4>Progress</h4>{events.length ? events.map((item, index) => <div className="event" key={`${item.id}-${index}`}>{item.stage}: {item.status}</div>) : <div className="empty small">Waiting for intake events. Status also refreshes automatically.</div>}</> : <div className="empty">Select an investigation to see provenance and progress.</div>}</section></div>}
-    {tokens && selected && <section className="panel results"><div className="panel-head"><div><div className="eyebrow">RESULTS</div><h2>Findings</h2></div><span>{visible.length} shown</span></div><div className="filters"><label>Search findings<input type="search" value={search} onChange={e => setSearch(e.target.value)} /></label><label>Source type<select value={filter} onChange={e => setFilter(e.target.value as typeof filter)}>{(['all', 'static', 'observed', 'inferred', 'external'] as const).map(kind => <option key={kind}>{kind}</option>)}</select></label></div><div className="empty">{visible.length ? visible.map(item => <p key={item.id}>{item.title}</p>) : 'No findings from intake. Static and dynamic analysis have not run.'}</div></section>}
-  </main><footer>GARUD-AI · Contract schema 1.0.0 · Authorized APK intake</footer></div>;
+    {tokens && <div className="grid"><section className="panel"><div className="panel-head"><div><div className="eyebrow">CASE QUEUE</div><h2>Investigations</h2></div><span>{items.length} loaded</span></div>{items.length ? items.map(item => <button className={`finding ${selected?.id === item.id ? 'selected' : ''}`} key={item.id} onClick={() => { setSelected(item); setEvents([]); setMetadata(null); setPermissions(null); setComponents(null); setResources(null); setCertificates(null); setFindings([]); setTab('overview'); }}><span className="finding-line"><strong>Case {item.case_id.slice(0, 8)}</strong><span className="kind static">{item.status}</span></span><span className="finding-meta mono">{item.id}</span></button>) : <div className="empty">No cases yet. Upload an APK to begin.</div>}</section><section className="panel inspector"><div className="panel-head"><div><div className="eyebrow">RUN STATUS</div><h2>Evidence inspector</h2></div></div>{selected ? <><div className="artifact"><strong>{selected.status.toUpperCase()} · {selected.coverage_status} coverage</strong><span className="mono wrap">Run {selected.latest_run_id}</span><span>Static evidence only. Dynamic analysis has not run; no malware verdict is issued.</span>{selected.status === 'partial' && metadata?.status === 'pending' && <button disabled={busy} onClick={() => void queueStatic()}>Run static scan</button>}</div><details className="evidence-details"><summary>Evidence artifacts <span>{evidence.length}</span></summary>{evidence.length ? evidence.map(item => <div className="artifact" id={`evidence-${item.id}`} key={item.id}><strong>{item.kind} · {item.validation_result}</strong><span className="mono wrap">SHA-256 {item.sha256}</span><span>{item.byte_length.toLocaleString()} bytes · {item.source_tool} {item.tool_version}</span>{item.kind === 'static_manifest' && <label className="export-label">Reason for sensitive manifest export<input value={exportReason} maxLength={200} onChange={e => setExportReason(e.target.value)} placeholder="State your authorized purpose" /></label>}<button onClick={() => void download(item)}>Download scoped artifact</button></div>) : <div className="empty small">No verified evidence yet.</div>}</details><details className="evidence-details"><summary>Progress events <span>{events.length}</span></summary>{events.length ? events.map((item, index) => <div className="event" key={`${item.event_id}-${index}`}>{item.stage}: {item.status}</div>) : <div className="empty small">Waiting for events. Status refreshes automatically.</div>}</details></> : <div className="empty">Select an investigation to see provenance and progress.</div>}</section></div>}
+    {tokens && selected && <section className="panel static-panel"><div className="panel-head"><div><div className="eyebrow">STRUCTURAL PROFILE</div><h2>{hasStatic && metadata?.items?.label ? metadata.items.label : 'Static analysis'}</h2></div><span className={`kind ${metadata?.status === 'completed' ? 'observed' : 'inferred'}`}>{metadata?.status || 'loading'}</span></div><div className="tab-list" role="tablist" aria-label="Static analysis sections">{tabs.map(key => <button type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} key={key} onClick={() => setTab(key)}>{key[0].toUpperCase() + key.slice(1)}</button>)}</div>
+      {(!metadata || metadata.status === 'pending') && <div className="empty" role="status">Static scan is queued or in progress. Results will appear automatically.</div>}
+      {metadata?.status === 'failed' && <div className="notice error inside" role="alert">Static inspection failed. Intake evidence remains available. {metadata.reason}</div>}
+      {hasStatic && <div className="static-body">
+        {tab === 'overview' && <><div className="stat-grid"><div><span>Package</span><strong className="mono wrap">{metadata?.items?.package_name || 'Unavailable'}</strong></div><div><span>Version</span><strong>{metadata?.items?.version_name || 'Unavailable'}</strong></div><div><span>SDK</span><strong>{metadata?.items?.min_sdk || '?'} → {metadata?.items?.target_sdk || '?'}</strong></div><div><span>APK size</span><strong>{metadata?.items?.size_bytes?.toLocaleString() || '—'} bytes</strong></div></div><div className="static-note">Debuggable: {metadata?.items?.debuggable ? 'yes' : 'no'} · Cleartext policy: {metadata?.items?.uses_cleartext_traffic ?? 'not declared'} · Scanner: {metadata?.items?.tool_version || 'unavailable'}</div>{(metadata?.gaps?.length || 0) > 0 && <div className="coverage"><strong>Coverage and limitations</strong><ul>{metadata?.gaps?.slice(0, 12).map((gap, index) => <li key={index}>{gap}</li>)}</ul></div>}</>}
+        {tab === 'permissions' && (permissions?.items?.length ? <div className="record-list">{permissions.items.map((item, index) => <div className="record" key={`${item.name}-${index}`}><span className="kind static">{item.category}</span><strong className="mono wrap">{item.name}</strong><small>{item.sensitive ? 'Sensitive capability' : 'Declared permission'} · Manifest line {item.source.line}</small></div>)}</div> : <div className="empty">No permissions were decoded. Check coverage notes before interpreting this as absence.</div>)}
+        {tab === 'components' && (components?.items?.length ? <div className="record-list">{components.items.map((item, index) => <div className="record" key={`${item.kind}-${item.name}-${index}`}><span className={`kind ${item.exported ? 'inferred' : 'static'}`}>{item.kind} · {item.exported === null ? 'unknown export' : item.exported ? 'exported' : 'internal'}</span><strong className="mono wrap">{item.name}</strong><small>Manifest line {item.source.line} · {item.intent_filters.length} intent filters · Permission {item.permission || 'none declared'}</small></div>)}</div> : <div className="empty">No components were decoded.</div>)}
+        {tab === 'resources' && <><div className="static-note">{resources?.items?.branding_review || 'Resource review pending.'} URLs show host only; credential values remain redacted.</div><h3>Indicators</h3>{resources?.indicators?.length ? <div className="record-list">{resources.indicators.slice(0, 100).map((item, index) => <div className="record" key={`${item.value_sha256}-${index}`}><span className="kind static">{item.kind}</span><strong className="mono wrap">{item.display}</strong><small className="mono wrap">{item.source.file}:{item.source.line ?? item.source.offset} · SHA-256 {item.value_sha256}</small></div>)}</div> : <div className="empty">No indicators found in inspected resources.</div>}<details className="evidence-details"><summary>Inspected files <span>{resources?.items?.files?.length || 0}</span></summary><div className="record-list">{resources?.items?.files?.map((item, index) => <div className="record" key={`${item.path}-${index}`}><strong className="mono wrap">{item.path}</strong><small className="mono wrap">{item.bytes} bytes · SHA-256 {item.sha256}</small></div>)}</div></details></>}
+        {tab === 'resources' && <div className="static-note"><strong>Resource review cues</strong><p>{resources?.items?.network_security?.length || 0} network security configs decoded · {resources?.items?.permission_rationale_candidates?.length || 0} permission rationale candidates · {resources?.items?.branding_cues?.length || 0} brand terms for manual review.</p>{resources?.items?.network_security?.map((config, index) => <div key={`${config.file}-${index}`} className="mono wrap">{config.file}: cleartext flags {config.cleartext_flags.join(', ') || 'none'}; trust anchors {config.trust_anchors.join(', ') || 'none'}; debug overrides {config.debug_overrides ? 'yes' : 'no'}</div>)}</div>}
+        {tab === 'signing' && <><div className={`verification ${certificates?.verification?.status === 'valid' ? 'valid' : 'caution'}`}><strong>Signature verification: {certificates?.verification?.status || 'unknown'}</strong><span>{certificates?.verification?.reason || 'Checked with apksigner.'}</span><span>{certificates?.verification?.lineage || 'Signing lineage may be unavailable.'}</span></div><div className="scheme-list">{Object.entries(certificates?.verification?.schemes || {}).map(([scheme, enabled]) => <span className="kind static" key={scheme}>{scheme}: {enabled ? 'verified' : 'not verified'}</span>)}</div>{certificates?.items?.length ? certificates.items.map(cert => <div className="record" key={cert.id}><strong className="mono wrap">SHA-256 {cert.fingerprint_sha256}</strong><small>Subject: {cert.subject || 'unavailable'}</small><small>Issuer: {cert.issuer || 'unavailable'}</small><small>Validity: {cert.valid_from || '?'} → {cert.valid_until || '?'}</small></div>) : <div className="empty">No verified signer certificate details available.</div>}</>}
+        {tab === 'findings' && <><div className="filters"><label>Search findings<input type="search" value={search} onChange={e => setSearch(e.target.value)} /></label><label>Source type<select value={filter} onChange={e => setFilter(e.target.value as typeof filter)}>{(['all', 'static', 'observed', 'inferred', 'external'] as const).map(kind => <option key={kind}>{kind}</option>)}</select></label></div><div className="result-count">{visible.length} of {findings.length} static findings · no runtime observations</div>{visible.length ? visible.map(item => <article className="result-card" key={item.id}><div><span className="kind static">{item.observation_kind}</span><span className={`severity ${item.severity}`}>{item.severity}</span><span className="confidence">{Math.round(Number(item.confidence) * 100)}% confidence</span></div><h3>{item.title}</h3><p>{item.explanation}</p><small>{item.source_locator?.file || 'Source unavailable'}{item.source_locator?.line ? `:${item.source_locator.line}` : ''} · {item.rule_id}</small><small>Limitations: {item.limitations.join(' ')}</small>{item.evidence_ids.map(id => <button type="button" className="evidence-link" key={id} onClick={() => openEvidence(id)}>View evidence {id.slice(0, 8)}</button>)}</article>) : <div className="empty">No matching static findings. This is not a clean verdict.</div>}</>}
+      </div>}
+    </section>}
+  </main><footer>GARUD-AI · Contract schema 1.0.0 · Authorized static analysis</footer></div>;
 }
