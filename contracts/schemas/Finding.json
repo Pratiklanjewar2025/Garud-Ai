@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garud-ai.local/contracts/1.0.0/Finding.json",
+  "title": "Finding",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "observation_kind": {
+      "enum": [
+        "static",
+        "observed",
+        "inferred",
+        "external"
+      ]
+    },
+    "severity": {
+      "enum": [
+        "info",
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ]
+    },
+    "stage_result": {
+      "enum": [
+        "pending",
+        "running",
+        "completed",
+        "partial",
+        "failed",
+        "unsupported",
+        "skipped"
+      ]
+    },
+    "investigation_status": {
+      "enum": [
+        "queued",
+        "intake",
+        "static",
+        "dynamic",
+        "correlation",
+        "scored",
+        "reported",
+        "partial",
+        "failed",
+        "cancelled"
+      ]
+    },
+    "uuid_list": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/uuid"
+      },
+      "uniqueItems": true
+    },
+    "strings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "case_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "run_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "rule_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "observation_kind": {
+      "$ref": "#/$defs/observation_kind"
+    },
+    "status": {
+      "enum": [
+        "supported",
+        "hypothesis",
+        "retracted"
+      ]
+    },
+    "severity": {
+      "$ref": "#/$defs/severity"
+    },
+    "confidence": {
+      "$ref": "#/$defs/confidence"
+    },
+    "evidence_ids": {
+      "$ref": "#/$defs/uuid_list"
+    },
+    "tool_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "created_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "limitations": {
+      "$ref": "#/$defs/strings"
+    },
+    "explanation": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "case_id",
+    "run_id",
+    "rule_id",
+    "title",
+    "observation_kind",
+    "status",
+    "severity",
+    "confidence",
+    "evidence_ids",
+    "tool_version",
+    "created_at",
+    "limitations",
+    "explanation"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "observation_kind": {
+            "const": "observed"
+          }
+        },
+        "required": [
+          "observation_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "evidence_ids": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ]
+}

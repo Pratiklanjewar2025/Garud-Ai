@@ -1,0 +1,92 @@
+import copy
+import hashlib
+import json
+from pathlib import Path
+
+import jsonschema
+import pytest
+import yaml
+from openapi_spec_validator import OpenAPIV31SpecValidator
+
+from contracts.state import may_transition
+
+ROOT = Path(__file__).resolve().parents[1]
+SCHEMAS = ROOT / "contracts" / "schemas"
+FIXTURES = ROOT / "tests" / "fixtures"
+
+
+def load(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def validate(name, record):
+    schema = load(SCHEMAS / f"{name}.json")
+    jsonschema.Draft202012Validator.check_schema(schema)
+    jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker()).validate(record)
+
+
+@pytest.mark.parametrize("name,file,collection", [
+    ("Investigation", "investigation.json", False),
+    ("Investigation", "incomplete-investigation.json", False),
+    ("AnalysisRun", "analysis-run.json", False),
+    ("AnalysisRun", "failed-run.json", False),
+    ("Finding", "findings.json", True),
+    ("Evidence", "evidence.json", True),
+])
+def test_fixture_schema(name, file, collection):
+    records = load(FIXTURES / file)
+    for record in records if collection else [records]:
+        validate(name, record)
+
+
+def test_all_schema_documents_are_valid():
+    assert len(list(SCHEMAS.glob("*.json"))) == 10
+    for path in SCHEMAS.glob("*.json"):
+        jsonschema.Draft202012Validator.check_schema(load(path))
+
+
+def test_future_record_shape_examples():
+    for name, record in load(FIXTURES / "contract-examples.json").items():
+        validate(name, record)
+
+
+def test_observed_finding_requires_evidence():
+    finding = copy.deepcopy(load(FIXTURES / "findings.json")[0])
+    finding["observation_kind"] = "observed"
+    finding["evidence_ids"] = []
+    with pytest.raises(jsonschema.ValidationError):
+        validate("Finding", finding)
+    finding["evidence_ids"] = [load(FIXTURES / "evidence.json")[0]["id"]]
+    validate("Finding", finding)
+
+
+def test_provenance_and_hash_integrity():
+    run = load(FIXTURES / "analysis-run.json")
+    investigation = load(FIXTURES / "investigation.json")
+    evidence = load(FIXTURES / "evidence.json")[0]
+    findings = load(FIXTURES / "findings.json")
+    assert run["case_id"] == investigation["case_id"] == evidence["case_id"]
+    assert run["id"] == investigation["latest_run_id"] == evidence["run_id"]
+    assert evidence["sha256"] == hashlib.sha256((FIXTURES / "AndroidManifest.xml").read_bytes()).hexdigest()
+    assert evidence["byte_length"] == (FIXTURES / "AndroidManifest.xml").stat().st_size
+    assert findings[0]["evidence_ids"] == [evidence["id"]]
+    assert all(item["observation_kind"] != "observed" for item in findings)
+
+
+def test_state_machine_requires_explicit_dynamic_gap():
+    assert may_transition("queued", "intake")
+    assert may_transition("static", "dynamic")
+    assert not may_transition("static", "correlation")
+    assert may_transition("static", "correlation", dynamic_result="unsupported")
+    assert may_transition("dynamic", "partial")
+    assert not may_transition("reported", "static")
+
+
+def test_openapi_routes_and_version():
+    spec = yaml.safe_load((ROOT / "contracts" / "openapi.yaml").read_text(encoding="utf-8"))
+    OpenAPIV31SpecValidator(spec).validate()
+    assert spec["openapi"] == "3.1.0"
+    assert spec["info"]["version"] == "1.0.0"
+    assert "/api/v1/investigations/{investigation_id}" in spec["paths"]
+    assert "EvidencePublic" in spec["components"]["schemas"]
+    assert "object_key" not in spec["components"]["schemas"]["EvidencePublic"]["properties"]

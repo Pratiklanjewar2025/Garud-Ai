@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garud-ai.local/contracts/1.0.0/UIState.json",
+  "title": "UIState",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "observation_kind": {
+      "enum": [
+        "static",
+        "observed",
+        "inferred",
+        "external"
+      ]
+    },
+    "severity": {
+      "enum": [
+        "info",
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ]
+    },
+    "stage_result": {
+      "enum": [
+        "pending",
+        "running",
+        "completed",
+        "partial",
+        "failed",
+        "unsupported",
+        "skipped"
+      ]
+    },
+    "investigation_status": {
+      "enum": [
+        "queued",
+        "intake",
+        "static",
+        "dynamic",
+        "correlation",
+        "scored",
+        "reported",
+        "partial",
+        "failed",
+        "cancelled"
+      ]
+    },
+    "uuid_list": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/uuid"
+      },
+      "uniqueItems": true
+    },
+    "strings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "case_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "run_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "state_hash": {
+      "$ref": "#/$defs/sha256"
+    },
+    "activity": {
+      "type": "string"
+    },
+    "screenshot_evidence_id": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "ui_xml_evidence_id": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "captured_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "coverage_status": {
+      "$ref": "#/$defs/stage_result"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "case_id",
+    "run_id",
+    "state_hash",
+    "activity",
+    "screenshot_evidence_id",
+    "ui_xml_evidence_id",
+    "captured_at",
+    "coverage_status"
+  ]
+}

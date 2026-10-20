@@ -1,0 +1,9 @@
+FROM python:3.13.9-slim@sha256:326df678c20c78d465db501563f3492d17c42a4afe33a1f2bf5406a1d56b0e86 AS runtime
+WORKDIR /app
+COPY api/requirements-lock.txt /app/requirements-lock.txt
+RUN pip install --no-cache-dir -r /app/requirements-lock.txt && useradd --system --uid 10001 app
+COPY api /app/api
+COPY tests/fixtures /app/tests/fixtures
+USER 10001
+EXPOSE 8000
+CMD ["uvicorn", "api.mock_app:app", "--host", "0.0.0.0", "--port", "8000"]

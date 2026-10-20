@@ -1,0 +1,42 @@
+services:
+  mock-api:
+    profiles: [core]
+    build:
+      context: ..
+      dockerfile: api/Dockerfile.mock
+    environment:
+      MOCK_BEARER_TOKEN: ${MOCK_BEARER_TOKEN:?Set MOCK_BEARER_TOKEN in .env}
+      MOCK_CORS_ORIGIN: ${MOCK_CORS_ORIGIN:-http://localhost:4173}
+    ports:
+      - "127.0.0.1:8000:8000"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    networks: [backend-private]
+
+  web:
+    profiles: [core]
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    depends_on:
+      mock-api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4173:8080"
+    read_only: true
+    tmpfs: [/tmp, /var/cache/nginx, /var/run]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [public-edge, backend-private]
+
+networks:
+  public-edge: {}
+  backend-private:
+    internal: true

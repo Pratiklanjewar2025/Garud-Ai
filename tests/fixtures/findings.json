@@ -1,0 +1,23 @@
+[
+  {
+    "schema_version": "1.0.0",
+    "id": "10000000-0000-4000-8000-000000000006",
+    "case_id": "10000000-0000-4000-8000-000000000001",
+    "run_id": "10000000-0000-4000-8000-000000000004",
+    "rule_id": "FIXTURE_PERMISSION_INTERNET",
+    "title": "Internet permission in synthetic manifest",
+    "observation_kind": "static",
+    "status": "supported",
+    "severity": "info",
+    "confidence": 1.0,
+    "evidence_ids": [
+      "10000000-0000-4000-8000-000000000005"
+    ],
+    "tool_version": "fixture-generator/1.0.0",
+    "created_at": "2026-01-01T00:00:00Z",
+    "limitations": [
+      "This is a hand-authored XML reference, not an APK scan."
+    ],
+    "explanation": "The synthetic manifest reference contains INTERNET permission."
+  }
+]

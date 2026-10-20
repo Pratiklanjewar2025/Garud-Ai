@@ -1,0 +1,23 @@
+[
+  {
+    "schema_version": "1.0.0",
+    "id": "10000000-0000-4000-8000-000000000005",
+    "case_id": "10000000-0000-4000-8000-000000000001",
+    "run_id": "10000000-0000-4000-8000-000000000004",
+    "kind": "manifest_reference",
+    "observation_kind": "static",
+    "sha256": "ceeddc009803054ff787a4298fcceac5266c3c9dcbe92336173404f91a7dfc38",
+    "byte_length": 382,
+    "mime": "application/xml",
+    "object_key": "fixtures/AndroidManifest.xml",
+    "source_tool": "fixture-generator",
+    "tool_version": "1.0.0",
+    "source_locator": {
+      "file": "AndroidManifest.xml",
+      "line": 4
+    },
+    "chain_event_id": null,
+    "validation_result": "verified",
+    "created_at": "2026-01-01T00:00:00Z"
+  }
+]

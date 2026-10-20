@@ -1,0 +1,9 @@
+{
+  "fixture_type": "synthetic_manifest_reference",
+  "apk_available": false,
+  "sample_id": "10000000-0000-4000-8000-000000000002",
+  "package_name": "org.example.garud.fixture",
+  "source_file": "AndroidManifest.xml",
+  "source_sha256": "ceeddc009803054ff787a4298fcceac5266c3c9dcbe92336173404f91a7dfc38",
+  "note": "Human-readable XML reference only; Android APK manifests are normally compiled binary XML. No APK is supplied or scanned."
+}

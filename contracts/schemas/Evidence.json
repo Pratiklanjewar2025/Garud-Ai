@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garud-ai.local/contracts/1.0.0/Evidence.json",
+  "title": "Evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "observation_kind": {
+      "enum": [
+        "static",
+        "observed",
+        "inferred",
+        "external"
+      ]
+    },
+    "severity": {
+      "enum": [
+        "info",
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ]
+    },
+    "stage_result": {
+      "enum": [
+        "pending",
+        "running",
+        "completed",
+        "partial",
+        "failed",
+        "unsupported",
+        "skipped"
+      ]
+    },
+    "investigation_status": {
+      "enum": [
+        "queued",
+        "intake",
+        "static",
+        "dynamic",
+        "correlation",
+        "scored",
+        "reported",
+        "partial",
+        "failed",
+        "cancelled"
+      ]
+    },
+    "uuid_list": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/uuid"
+      },
+      "uniqueItems": true
+    },
+    "strings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "case_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "run_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "kind": {
+      "type": "string",
+      "minLength": 1
+    },
+    "observation_kind": {
+      "$ref": "#/$defs/observation_kind"
+    },
+    "sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "byte_length": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "mime": {
+      "type": "string",
+      "minLength": 1
+    },
+    "object_key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_tool": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tool_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_locator": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number",
+          "boolean"
+        ]
+      }
+    },
+    "chain_event_id": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "validation_result": {
+      "enum": [
+        "verified",
+        "unverified",
+        "failed"
+      ]
+    },
+    "created_at": {
+      "$ref": "#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "case_id",
+    "run_id",
+    "kind",
+    "observation_kind",
+    "sha256",
+    "byte_length",
+    "mime",
+    "object_key",
+    "source_tool",
+    "tool_version",
+    "source_locator",
+    "chain_event_id",
+    "validation_result",
+    "created_at"
+  ]
+}

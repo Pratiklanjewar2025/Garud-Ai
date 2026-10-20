@@ -1,0 +1,83 @@
+# Database and API Design — Canonical Contracts
+
+## PostgreSQL schema and key fields
+Each table includes `created_at timestamptz`, `updated_at`, generated UUID PK and appropriate ownership audit where relevant.
+
+| Table | Critical columns | Indexes / notes |
+|---|---|---|
+| `users` | id, email unique, password_hash, role=`investigator`, active | email unique |
+| `cases` | id, owner_id FK, case_no, title, status | owner_id, case_no unique |
+| `apk_samples` | id, sha256 unique, sha1, md5, object_key, size, package_name, manifest_json | sha256 unique; quarantined upload |
+| `investigations` | id, case_id, sample_id, latest_run_id, status | case_id + created_at |
+| `analysis_runs` | id, investigation_id, analyzer_profile, tool_versions JSONB, sandbox_profile, started_at, ended_at, status | investigation_id + created_at |
+| `analysis_stage_runs` | id, run_id, stage, state, retry_no, error_code, coverage_status | unique(run_id,stage,retry_no) |
+| `findings` | id, run_id, rule_id, title, severity, confidence, observation_kind, explanation, limitations, status | run_id, rule_id, severity |
+| `evidence_artifacts` | id, run_id, kind, object_key, sha256, byte_length, mime, locator JSONB | sha256, run_id |
+| `finding_evidence` | finding_id, evidence_id, relevance | composite PK |
+| `iocs` | id, kind, canonical_value, first_seen, source_kind, verified_contact | kind/value indexes; sensitive handling |
+| `ioc_observations` | id, run_id, ioc_id, evidence_id, observed_at | run_id, ioc_id |
+| `certificates` | id, sample_id, scheme, fingerprint, subject, issuer, validity, verification_status | sample_id, fingerprint |
+| `libraries` | id, sample_id, purl, version, detection_confidence, source_evidence_id | purl, sample_id |
+| `vulnerabilities` | id, library_id, vuln_id, source, matched_version, evidence_id | vuln_id |
+| `behavior_events` | id, run_id, ts, event_type, source, artifact_id, payload JSONB | run_id/ts |
+| `network_flows` | id, run_id, ts, src, dst, hostname, protocol, observation_level, evidence_id | run_id/ts, hostname |
+| `ui_states` | id, run_id, state_hash, activity, screenshot_id, ui_xml_id | run_id/state_hash |
+| `ui_transitions` | id, run_id, source_state_id, target_state_id, action JSONB, event_range JSONB | run_id/source_state_id |
+| `dna_profiles` | id, sample_id, version, feature_vector VECTOR, feature_map JSONB, availability_mask | sample_id/version, vector ANN |
+| `cache_entries` | id, sample_sha256, analyzer_version, rule_version, intel_snapshot, result_id, expires_at | unique composite key |
+| `memory_records` | id, sample_id, hypothesis, analyst_verdict, evidence_ids JSONB, revision | sample_id, revision |
+| `knowledge_documents` | id, origin, hash, version, source_url, access_level, document_text | hash/version |
+| `knowledge_chunks` | id, document_id, ordinal, embedding VECTOR, locator | vector ANN/document_id |
+| `entity_edges` | id, from_type, from_id, edge_type, to_type, to_id, evidence_id, confidence, observed_at | from/to endpoints; time |
+| `risk_assessments` | id, run_id, score, severity, confidence, factor_weights JSONB, version, reason_ids JSONB | run_id/version |
+| `ai_investigations` | id, run_id, model_name, prompt_version, claims JSONB, evidence_ids, status | run_id |
+| `custody_events` | id, case_id, artifact_id, actor_id, action, occurred_at, before_hash, after_hash, event_digest | case_id/timestamp, append-only |
+| `coverage_results` | id, run_id, checks JSONB, complete_count, attempted_count, gaps JSONB, next_steps JSONB | run_id |
+| `differential_results` | id, run_a_id, run_b_id, differences JSONB, environment_notes | pair unique |
+| `reports` | id, run_id, version, object_key, sha256, signed_manifest_id, exported_at | run_id/version |
+| `audit_events` | id, actor_id, case_id, action, resource_type, resource_id, metadata JSONB | actor, case_id/time |
+
+## Required contract examples (typed schemas phase 00)
+`Finding`: `{id, schema_version, run_id, rule_id, observation_kind:'static'|'observed'|'inferred'|'external', severity:'info'|'low'|'medium'|'high'|'critical', confidence:0..1, evidence_ids:[UUID], limitations:[string], tool_version, created_at}`. No observed finding without evidence.
+
+`Investigation`: `{id,case_id,sample_id,latest_run_id,status:'queued'|'intake'|'static'|'dynamic'|'correlation'|'scored'|'reported'|'partial'|'failed'|'cancelled',coverage_status}`.
+
+`EvidenceArtifact`: `{id,run_id,kind,sha256,byte_length,object_key,source_tool,created_at,locator,chain_event_id}`. Artifact object key not exposed to client; API serves scoped download.
+
+`RiskAssessment`: `{score:0..100, severity,confidence:0..1,model_version,factors:[{name,points,evidence_ids}],limitations}`. Risk and confidence independent.
+
+## Primary endpoint catalog
+| Route | Method | Input | Output |
+|---|---|---|---|
+| `/api/v1/auth/login` | POST | email/password | access token + session metadata |
+| `/api/v1/auth/me` | GET | bearer | user |
+| `/api/v1/apks` | POST | multipart apk, case_id | sample_id,sha256,upload status |
+| `/api/v1/investigations` | POST | case_id,sample_id,profile | investigation/run IDs, queued status |
+| `/api/v1/investigations` | GET | cursor,filter | paginated cases |
+| `/api/v1/investigations/{id}` | GET | path | structured overview |
+| `/api/v1/investigations/{id}/events` | GET | SSE | stage events and sequence |
+| `/api/v1/investigations/{id}/metadata` | GET | path | metadata |
+| `/api/v1/investigations/{id}/static-findings` | GET | filters | findings |
+| `/api/v1/investigations/{id}/timeline` | GET | path | behavior events |
+| `/api/v1/investigations/{id}/ui-graph` | GET | path | states/edges |
+| `/api/v1/investigations/{id}/iocs` | GET | path | IOC observations |
+| `/api/v1/investigations/{id}/similar` | GET | limit | explained related samples |
+| `/api/v1/investigations/{id}/ai-investigation` | GET/POST | optional question | cited claims |
+| `/api/v1/investigations/{id}/campaigns` | GET | path | related clusters |
+| `/api/v1/investigations/{id}/risk` | GET | path | score and factors |
+| `/api/v1/investigations/{id}/custody` | GET | path | append-only audit chain |
+| `/api/v1/investigations/{id}/differential` | GET | two runs | typed diffs |
+| `/api/v1/investigations/{id}/coverage` | GET | path | coverage matrix |
+| `/api/v1/comparisons` | POST | two IDs | comparison ID |
+| `/api/v1/comparisons/{id}` | GET | path | side-by-side findings |
+| `/api/v1/investigations/{id}/reports` | POST | version/redaction policy | report_id |
+| `/api/v1/reports/{id}/download` | GET | path | PDF/JSON stream |
+| `/api/v1/evidence/{id}/download` | GET | path | short-lived access-controlled stream |
+| `/health` / `/ready` | GET | none | service status |
+
+## HTTP and event protocol
+- JSON success `{data:{...},meta:{trace_id,cursor?}}`; failure RFC7807-style `application/problem+json` `{type,title,status,code,message,trace_id,retryable,details}`.
+- 202 async jobs, 201 created resource, 409 invalid transition/duplicate idempotency collision, 422 bad input, 429 rate/quota, 503 unavailable optional analyzer.
+- SSE event `{event_id,run_id,stage,status,percent,created_at}`. Percent means stages complete, never invented malware scan completeness.
+- API documentation from FastAPI OpenAPI frozen at P00 and contract tests gate subsequent changes; breaking changes increment schema version.
+- API uses investigator bearer auth except runner API signed short-lived lease and mTLS on isolated channel. All object access scoped to case ownership.
