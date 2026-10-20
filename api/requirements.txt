@@ -12,3 +12,4 @@ alembic==1.17.0
 SQLAlchemy==2.0.44
 androguard==4.1.4
 jsonschema==4.26.0
+pyelftools==0.32

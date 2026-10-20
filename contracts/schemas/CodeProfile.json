@@ -1,0 +1,29 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://garud-ai.local/contracts/1.0.0/CodeProfile.json",
+  "title":"CodeProfile",
+  "type":"object","additionalProperties":false,
+  "properties":{
+    "schema_version":{"const":"1.0.0"},
+    "sample_id":{"type":"string","format":"uuid"},
+    "analysis_run_id":{"type":"string","format":"uuid"},
+    "case_id":{"type":"string","format":"uuid"},
+    "status":{"enum":["completed","partial","failed","unsupported","skipped"]},
+    "reason":{"type":["string","null"]},
+    "decompilers":{"type":"object","required":["jadx","apktool"],"additionalProperties":{"type":"object","required":["status","reason","seconds","version"],"properties":{"status":{"enum":["completed","partial","failed","unsupported"]},"reason":{"type":["string","null"]},"seconds":{"type":"number","minimum":0},"version":{"type":"string"}}}},
+    "capabilities":{"type":"array","items":{"$ref":"#/$defs/hit"}},
+    "evasion":{"type":"array","items":{"$ref":"#/$defs/hit"}},
+    "native_libraries":{"type":"array","items":{"type":"object"}},
+    "libraries":{"type":"array","items":{"$ref":"#/$defs/library"}},
+    "vulnerabilities":{"type":"array","items":{"type":"object"}},
+    "vulnerability_status":{"enum":["completed","unsupported","partial","failed"]},
+    "source_mapping":{"type":"array","items":{"type":"object","required":["file","sha256","bytes"],"properties":{"file":{"type":"string"},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},"bytes":{"type":"integer","minimum":0}}}},
+    "gaps":{"type":"array","items":{"type":"string"}},
+    "tool_versions":{"type":"object","additionalProperties":{"type":"string"}}
+  },
+  "$defs":{
+    "hit":{"type":"object","required":["rule_id","title","severity","confidence","explanation","limitations","source","assertion"],"properties":{"rule_id":{"type":"string"},"title":{"type":"string"},"severity":{"enum":["info","low","medium","high","critical"]},"confidence":{"type":"number","minimum":0,"maximum":1},"explanation":{"type":"string"},"limitations":{"type":"array","items":{"type":"string"}},"source":{"type":"object"},"assertion":{"enum":["capability","indicator","inventory"]}}},
+    "library":{"type":"object","required":["name","purl","version","license","detection_confidence","source","source_confidence"],"properties":{"name":{"type":"string"},"purl":{"type":["string","null"]},"version":{"type":["string","null"]},"license":{"type":["string","null"]},"detection_confidence":{"type":"number","minimum":0,"maximum":1},"source":{"type":"object"},"source_confidence":{"enum":["confirmed_metadata","namespace_candidate","embedded_binary"]}}}
+  },
+  "required":["schema_version","sample_id","analysis_run_id","case_id","status","reason","decompilers","capabilities","evasion","native_libraries","libraries","vulnerabilities","vulnerability_status","source_mapping","gaps","tool_versions"]
+}

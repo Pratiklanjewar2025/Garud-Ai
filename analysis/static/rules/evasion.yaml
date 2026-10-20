@@ -1,0 +1,13 @@
+{
+  "version":"code-rules-v1",
+  "rules":[
+    {"id":"REFLECTION_API","title":"Reflection API reference","severity":"low","pattern":"(?:Class\\.forName\\s*\\(|getDeclaredMethod\\s*\\(|java\\.lang\\.reflect)","explanation":"Reflection may hide call targets; ordinary frameworks also use it."},
+    {"id":"DYNAMIC_DEX_LOADER","title":"Dynamic code loader","severity":"medium","pattern":"\\b(?:DexClassLoader|PathClassLoader|InMemoryDexClassLoader)\\b","explanation":"Code references a dynamic class loader; downloaded code was not observed."},
+    {"id":"CODE_DOWNLOAD_CANDIDATE","title":"Remote code loading candidate","severity":"medium","pattern":"(?:loadDex\\s*\\(|downloadDex\\s*\\(|(?:DexClassLoader|InMemoryDexClassLoader).{0,120}(?:https?://|URLConnection))","explanation":"Code has a remote-code-loading cue; control flow and network activity need review."},
+    {"id":"NATIVE_LIBRARY_LOAD","title":"Native library loading","severity":"low","pattern":"(?:System\\.loadLibrary\\s*\\(|System\\.load\\s*\\()","explanation":"Code references native library loading; this can be routine."},
+    {"id":"PACKER_CANDIDATE","title":"Packer indicator candidate","severity":"medium","pattern":"\\b(?:com\\.qihoo\\.util\\.StubApp|com\\.secneo\\.apkwrapper|libjiagu|libDexHelper)\\b","explanation":"Known wrapper naming is present; packing is not proven by name alone."},
+    {"id":"ENCRYPTED_STRING_CANDIDATE","title":"Encoded string decoding candidate","severity":"low","pattern":"(?:Base64\\.decode\\s*\\(|Cipher\\.getInstance\\s*\\(|decryptString\\s*\\()","explanation":"Code decodes or decrypts data; ordinary application logic may do this."},
+    {"id":"DEBUGGER_CHECK","title":"Debugger detection reference","severity":"low","pattern":"(?:Debug\\.isDebuggerConnected\\s*\\(|TracerPid|ptrace\\s*\\()","explanation":"Code references debugger detection; actual evasion was not observed."},
+    {"id":"EMULATOR_PROBE","title":"Emulator artifact probe","severity":"low","pattern":"(?:Build\\.(?:FINGERPRINT|MODEL|HARDWARE|PRODUCT).{0,100}(?:generic|sdk|emulator|goldfish)|/dev/qemu_pipe|ro\\.kernel\\.qemu|goldfish|ranchu)","explanation":"Code mentions an emulator artifact; intent and runtime branch were not observed."}
+  ]
+}

@@ -120,6 +120,7 @@ services:
       MINIO_APP_SECRET_KEY: ${MINIO_APP_SECRET_KEY:?Set MINIO_APP_SECRET_KEY}
       MINIO_BUCKET: garud-quarantine
       MAX_APK_BYTES: ${MAX_APK_BYTES:-26214400}
+      OSV_SNAPSHOT_PATH: ${OSV_SNAPSHOT_PATH:-/app/analysis/static/osv-snapshot.json}
     command: [uvicorn, api.app.main:app, --host, 0.0.0.0, --port, "8000"]
     read_only: true
     tmpfs: [/tmp]
@@ -138,10 +139,13 @@ services:
   worker:
     profiles: [core]
     build: {context: .., dockerfile: api/Dockerfile.core}
-    command: [celery, -A, workers.tasks.intake:app, worker, --loglevel=INFO, --concurrency=2]
+    command: [celery, -A, workers.tasks.intake:app, worker, --loglevel=INFO, --concurrency=1]
     environment: *app_env
     read_only: true
-    tmpfs: [/tmp]
+    tmpfs: [/tmp:size=512m]
+    mem_limit: 2g
+    cpus: 2.0
+    pids_limit: 128
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     depends_on:

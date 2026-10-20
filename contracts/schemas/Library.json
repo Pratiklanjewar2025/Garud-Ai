@@ -110,6 +110,9 @@
         "null"
       ]
     },
+    "license": {"type":["string","null"]},
+    "source_confidence": {"enum":["confirmed_metadata","namespace_candidate","embedded_binary"]},
+    "source_locator": {"type":"object","additionalProperties":{"type":["string","number","boolean"]}},
     "detection_confidence": {
       "$ref": "#/$defs/confidence"
     },

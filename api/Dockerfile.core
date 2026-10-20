@@ -7,7 +7,11 @@ FROM python:3.13.9-slim@sha256:326df678c20c78d465db501563f3492d17c42a4afe33a1f2b
 WORKDIR /app
 COPY api/requirements.txt /app/api/requirements.txt
 COPY --from=wheels /wheels /wheels
-RUN apt-get update && apt-get install -y --no-install-recommends apksigner=35.0.2-1 && rm -rf /var/lib/apt/lists/* && pip install --no-cache-dir --no-index --find-links=/wheels -r /app/api/requirements.txt && rm -rf /wheels && useradd --system --uid 10001 app
+RUN apt-get update && apt-get install -y --no-install-recommends apksigner=35.0.2-1 apktool=2.7.0+dfsg-7 ca-certificates && rm -rf /var/lib/apt/lists/* && pip install --no-cache-dir --no-index --find-links=/wheels -r /app/api/requirements.txt && rm -rf /wheels && useradd --system --uid 10001 app
+
+# Official JADX v1.5.3 release, pinned by SHA-256 before extraction.
+RUN python -c "import hashlib,urllib.request,zipfile,io; u='https://github.com/skylot/jadx/releases/download/v1.5.3/jadx-1.5.3.zip'; b=urllib.request.urlopen(u,timeout=90).read(); assert hashlib.sha256(b).hexdigest()=='8280f3799c0273fe797a2bcd90258c943e451fd195f13d05400de5e6451d15ec'; zipfile.ZipFile(io.BytesIO(b)).extractall('/opt/jadx')" && chmod -R a+rX /opt/jadx
+RUN chmod +x /opt/jadx/bin/jadx /opt/jadx/bin/jadx-gui
 COPY api /app/api
 COPY workers /app/workers
 COPY analysis /app/analysis

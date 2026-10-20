@@ -36,7 +36,7 @@ export interface Finding {
 
 export interface StaticView<T> {
   schema_version: '1.0.0';
-  status: 'pending' | 'completed' | 'partial' | 'failed' | 'unsupported' | 'skipped';
+  status: 'pending' | 'running' | 'completed' | 'partial' | 'failed' | 'unsupported' | 'skipped';
   reason?: string | null;
   items: T;
   gaps?: string[];
@@ -63,6 +63,13 @@ export interface CertificateView { status: StaticView<unknown>['status']; verifi
 export interface ResourceItem { path: string; sha256: string; bytes: number; indicator_count: number; layout: boolean; is_network_config: boolean }
 export interface IndicatorItem { kind: string; display: string; value_sha256: string; source: { file: string; line?: number; offset?: number; sha256?: string } }
 export interface ResourceView { status: StaticView<unknown>['status']; items: { files?: ResourceItem[]; branding_review?: string; branding_cues?: Array<{file:string;line:number}>; permission_rationale_candidates?: Array<{file:string;line:number}>; network_security?: Array<{file:string;cleartext_flags:string[];trust_anchors:string[];debug_overrides:boolean}> }; indicators: IndicatorItem[]; gaps: string[]; evidence_ids: UUID[] }
+
+export interface CodeHit { rule_id: string; title: string; severity: Severity; confidence: number; explanation: string; limitations: string[]; source: { file: string; line?: number; sha256?: string }; assertion: 'capability' | 'indicator' | 'inventory' }
+export interface DecompilerStatus { status: string; reason: string | null; seconds: number; version: string }
+export interface CodeView extends StaticView<CodeHit[]> { decompilers: Record<string, DecompilerStatus>; vulnerability_status: string; source_mapping: Array<{ file: string; sha256: string; bytes: number }> }
+export interface LibraryCandidate { id: UUID; name: string; purl: string | null; version: string | null; license: string | null; detection_confidence: number; source_locator: { file: string; sha256?: string }; source_confidence: string; evidence_ids: UUID[] }
+export interface NativeLibrary { path: string; sha256: string; bytes: number; machine: string; bits: number; suspicious_imports: string[] }
+export interface LibraryView extends StaticView<LibraryCandidate[]> { native_libraries: NativeLibrary[]; vulnerabilities: Array<{ library: string; purl: string; version: string; vuln_id: string; source_url: string }>; vulnerability_status: string }
 
 export interface EvidencePublic {
   schema_version: '1.0.0';

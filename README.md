@@ -1,10 +1,10 @@
 # GARUD-AI
 
-Phase 02 adds an evidence-producing structural APK scanner to the authenticated Phase 01 intake pipeline. It decodes identity, manifest components, permissions, bounded resources, redacted indicators and APK signatures. Runtime behavior and malware verdicts remain later phases. The approved roadmap lives in [GARUD-AI-IMPLEMENTATION-PLAN/README.md](GARUD-AI-IMPLEMENTATION-PLAN/README.md).
+Phase 03 adds bounded code decompilation, deterministic sensitive API and evasion rules, ELF inspection, software inventory and selective vetted OSV matching to the authenticated intake and structural scanner. Runtime behavior and malware verdicts remain later phases. The approved roadmap lives in [GARUD-AI-IMPLEMENTATION-PLAN/README.md](GARUD-AI-IMPLEMENTATION-PLAN/README.md).
 
-## Phase 01–02 core
+## Phase 01–03 core
 
-The `core` Compose profile runs React, a reverse proxy, FastAPI, Celery worker and beat, PostgreSQL with pgvector, Redis, and MinIO. APKs are validated as bounded ZIP archives, encrypted before quarantine storage, identified by SHA-256, and attached to separate case custody records. The worker writes versioned intake and static evidence. Overall coverage remains `partial` until later dynamic phases. APK content is never executed.
+The `core` Compose profile runs React, a reverse proxy, FastAPI, Celery worker and beat, PostgreSQL with pgvector, Redis, and MinIO. APKs are validated as bounded ZIP archives, encrypted before quarantine storage, identified by SHA-256, and attached to separate case custody records. The worker writes versioned intake, structural and code evidence. The nonprivileged code worker runs pinned JADX and Apktool with time, memory and temporary disk budgets; it never installs or executes an APK. Overall coverage remains `partial` until later dynamic phases.
 
 Copy `infra/env.example` to `.env` at the repository root and replace every `replace-` value with independent random secrets. `ARTIFACT_ENCRYPTION_KEY` must be base64 of exactly 32 random bytes; `JWT_SIGNING_KEY` must be at least 32 characters. Keep `.env` private. Then run:
 
@@ -23,13 +23,14 @@ $plain | docker compose --env-file .env -f infra/compose.yaml exec -T api python
 Remove-Variable plain
 ```
 
-Open `http://localhost:4173`. Sign in, upload an authorized APK, and follow intake plus static progress. Existing Phase 01 cases offer a **Run static scan** action. The encrypted object store and database use persistent Docker volumes. Run `python tests/phase01_smoke.py` for the intake regression and `python tests/phase02_smoke.py path/to/authorized.apk` for structural analysis. The local APK remains ignored by Git. See [Phase 02 handoff](docs/phase-02-handoff.md) for tested results and limitations.
+Open `http://localhost:4173`. Sign in, upload an authorized APK, and follow intake, structural and code progress. Existing Phase 01 or 02 cases offer **Run static scan** or **Run code scan** when eligible. The encrypted object store and database use persistent Docker volumes. Run `python tests/phase01_smoke.py` for intake, `python tests/phase02_smoke.py path/to/authorized.apk` for structure and `python tests/phase03_smoke.py path/to/authorized.apk` for code inspection. The local APK remains ignored by Git. The built-in OSV snapshot is deliberately selective; a missing match is never a clean verdict. No new API key or model is required. See [Phase 03 handoff](docs/phase-03-handoff.md) for verification and limitations.
 
 ## Phase 0 contents
 
 - `contracts/schemas/`: JSON Schema 2020-12 records, version `1.0.0`.
 - `contracts/openapi-phase01.json`: generated and validated real API routes; `contracts/openapi.yaml` retains the Phase 00 preview contract.
 - `contracts/openapi-phase02.json`: generated and validated static analysis routes; earlier contract snapshots remain available.
+- `contracts/openapi-phase03.json`: generated and validated code analysis routes; earlier snapshots remain available.
 - `contracts/openapi.yaml`: mock read interface and Phase 1 endpoint contracts.
 - `api/mock_app.py`: read-only FastAPI fixture server with an environment-supplied preview token.
 - `frontend/`: typed React investigation preview backed by the mock API.

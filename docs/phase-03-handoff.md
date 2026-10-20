@@ -1,0 +1,29 @@
+# Phase 03 handoff — code and composition analysis
+
+## Delivered workflow
+
+After an authenticated APK intake and Phase 02 structural scan, the Celery worker queues code inspection for the same sample, case and analysis run. It verifies the stored APK hash, runs JADX 1.5.3 and Debian Apktool 2.7.0 in the nonprivileged worker, then scans bounded decompiled output using versioned deterministic rules. It records sensitive API capability candidates and evasion indicators as **static references**, never observed execution. The worker also reads ELF metadata, hashes and imported symbols without loading native libraries. Maven metadata can establish a library version and PURL; namespace and native binary clues remain unversioned candidates. An offline, reviewed OSV snapshot matches only exact confirmed PURL/version pairs. No AI model or external feed is required.
+
+The worker validates `CodeProfile.json`, persists one `code_results` row plus `libraries` and any `vulnerabilities`, and stores encrypted, SHA-256-verified profile, native inventory, software inventory and matched-source ZIP artifacts in MinIO. Findings use the existing canonical Finding/Evidence relationship and include source locators, confidence and limitations. Source ZIP download requires an owner-scoped request with an audited reason. Existing Phase 01 and 02 cases can queue this stage. The authenticated UI shows Code, Evasion and Libraries panels, progress, gaps, evidence links and responsive layouts. Overall investigation coverage remains partial until runtime analysis is available.
+
+## Contracts and boundaries
+
+- Reversible migration: `0005_code_analysis`. Versioned record: `contracts/schemas/CodeProfile.json`; extended optional library fields in `Library.json`. API snapshot: `contracts/openapi-phase03.json`.
+- Owner-scoped routes: `GET /api/v1/investigations/{id}/code`, `/evasion`, `/libraries`, `/static-findings`; idempotent `POST /api/v1/investigations/{id}/code` requires `Idempotency-Key` and completed structural analysis.
+- The worker has two CPUs, 2 GiB memory, a 512 MiB temporary filesystem, no Linux capabilities, read-only root, and no new privileges. Each decompiler has a 75-second wall limit. Archive, output and scanning budgets produce explicit partial coverage. APKs are parsed as untrusted data and are never installed or run.
+- The bundled OSV snapshot is deliberately selective (one verified Log4j advisory as of 2026-10-20). An unmatched component is **unassessed**, never declared safe. Decompiled references, native imports and namespace clues do not establish runtime behavior or vulnerability exploitability.
+
+## Verification on 2026-10-20
+
+- Local Python suite: **47 passed**, one non-failing local `requests` dependency warning. TypeScript/Vite production build passed. Compose core configuration validated; all core services started. Alembic reported `0005_code_analysis (head)`. The 25-path Phase 03 OpenAPI snapshot validated.
+- Authorized local F-Droid 1.23.2 fixture: SHA-256 `985f5181d48bb6bafd54083a048b391271e0ab28385881cc41294fb01a222762`; APK is Git-ignored. The Docker smoke passed authenticated upload, intake/static/code queue chain, ownership denial, code and inventory APIs, schema-valid library rows, evidence linkage, reason-gated source export, persisted hashes and idempotency. A representative run produced 12 sensitive API capability hits, 46 evasion indicators, 3 inventory candidates, 4 native libraries and 2,889 mapped source/resource files. JADX reached its 75-second bound but supplied 2,869 source files; Apktool completed in about 12 seconds. The result was correctly `partial` because of the JADX time limit, decoded resource budgets and selective advisory coverage.
+- Browser smoke passed real login/upload and Code, Evasion and Libraries panels at desktop and 390 px mobile widths. Screenshots: [Code desktop](screenshots/phase03-code-desktop.png) and [inventory mobile](screenshots/phase03-inventory-mobile.png).
+- Phase 02 Docker regression smoke passed on the signed F-Droid APK and an unsigned synthetic structure fixture, including signature failure without a malware allegation. Phase 01 Docker regression smoke passed authentication, validation, custody, queue, cancellation, token rotation, owner isolation, real APK intake and persistence across an API restart. The Phase 01 smoke initially asserted the old migration revision; its expectation was updated to `0005_code_analysis` and the full rerun passed. The Phase 00 mock API contract tests are included in the 47-test local suite.
+
+An initial decompiler run could not write under the worker's read-only home. The adapter now directs Java's home to `/tmp`, and the real APK smoke passed. A source mapping prefix mismatch found during integration was corrected and source export hashes were verified. No ordinary application container executed the APK.
+
+## Setup, limitations and Phase 04 input
+
+Existing Docker Engine, Compose and the private `.env` are sufficient. No new key, model, external API or host installation is needed for Phase 03. Run the core profile as documented in the root README, bootstrap an investigator if needed, and upload only an APK you are authorized to inspect. The local F-Droid APK fixture is not committed. Budget limited decompilation and selective advisory coverage can yield partial results; the UI displays each gap.
+
+Phase 04 can consume the existing run IDs, structural and code profiles, canonical findings, encrypted evidence and source mapping. Its Android emulator and dynamic runner require the separately documented isolated Linux/KVM host and blocked egress. Do not enable dynamic execution in the core worker. To roll back Phase 03 application code, retain the Phase 02 API contract for readers and apply the `0005_code_analysis` downgrade only after preserving Phase 03 records and artifacts.

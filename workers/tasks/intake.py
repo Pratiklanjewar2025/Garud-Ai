@@ -11,12 +11,14 @@ from workers.celery_app import app
 @app.task(name="garud.dispatch")
 def dispatch():
     with connection() as conn:
-        rows = conn.execute("SELECT id,run_id,event_type FROM outbox_events WHERE event_type IN ('intake.queued','static.queued') AND published_at IS NULL ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED").fetchall()
+        rows = conn.execute("SELECT id,run_id,event_type FROM outbox_events WHERE event_type IN ('intake.queued','static.queued','code.queued') AND published_at IS NULL ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED").fetchall()
         for row in rows:
             if row["event_type"] == "intake.queued":
                 process_intake.apply_async(args=[str(row["run_id"])], task_id=f"intake-{row['run_id']}")
-            else:
+            elif row["event_type"] == "static.queued":
                 process_static.apply_async(args=[str(row["run_id"])], task_id=f"static-{row['run_id']}")
+            else:
+                process_code.apply_async(args=[str(row["run_id"])], task_id=f"code-{row['run_id']}")
             conn.execute("UPDATE outbox_events SET published_at=%s WHERE id=%s", (utcnow(), row["id"]))
     return len(rows)
 
@@ -61,3 +63,4 @@ def process_intake(self, run_id: str):
 
 
 from workers.tasks.static import process_static  # noqa: E402 - register on the shared Celery app
+from workers.tasks.code import process_code  # noqa: E402 - register on the shared Celery app

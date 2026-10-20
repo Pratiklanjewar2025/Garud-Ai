@@ -1,0 +1,15 @@
+{
+  "version":"code-rules-v1",
+  "rules":[
+    {"id":"SMS_OTP_API","title":"SMS or OTP access API","severity":"medium","pattern":"\\b(?:SmsManager|SmsMessage|Telephony\\.Sms|SMS_RECEIVED|READ_SMS|RECEIVE_SMS|createFromPdu)\\b","explanation":"Code references SMS handling or sending APIs. This indicates capability, not observed message access."},
+    {"id":"ACCESSIBILITY_API","title":"Accessibility service behavior","severity":"medium","pattern":"\\b(?:AccessibilityService|AccessibilityNodeInfo|performGlobalAction|dispatchGesture)\\b","explanation":"Code references accessibility APIs. Actual UI interaction was not observed."},
+    {"id":"OVERLAY_API","title":"Screen overlay capability","severity":"medium","pattern":"\\b(?:TYPE_APPLICATION_OVERLAY|SYSTEM_ALERT_WINDOW|TYPE_SYSTEM_ALERT|addView\\s*\\()","explanation":"Code references window overlay APIs. Use of an overlay was not observed."},
+    {"id":"DEVICE_ADMIN_API","title":"Device administration capability","severity":"medium","pattern":"\\b(?:DeviceAdminReceiver|DevicePolicyManager|lockNow\\s*\\(|wipeData\\s*\\()","explanation":"Code references device administration APIs. Activation was not observed."},
+    {"id":"CONTACTS_API","title":"Contacts access capability","severity":"low","pattern":"\\b(?:ContactsContract|READ_CONTACTS|WRITE_CONTACTS)\\b","explanation":"Code references contacts APIs. Access was not observed."},
+    {"id":"CAMERA_API","title":"Camera access capability","severity":"low","pattern":"\\b(?:CameraManager|CameraDevice|android\\.hardware\\.Camera|openCamera\\s*\\()","explanation":"Code references camera APIs. Capture was not observed."},
+    {"id":"MICROPHONE_API","title":"Microphone access capability","severity":"low","pattern":"\\b(?:MediaRecorder|AudioRecord|RECORD_AUDIO)\\b","explanation":"Code references audio recording APIs. Recording was not observed."},
+    {"id":"CLIPBOARD_API","title":"Clipboard access capability","severity":"low","pattern":"\\b(?:ClipboardManager|getPrimaryClip\\s*\\(|setPrimaryClip\\s*\\()","explanation":"Code references clipboard APIs. Clipboard access was not observed."},
+    {"id":"FILE_API","title":"File access capability","severity":"info","pattern":"\\b(?:FileInputStream|FileOutputStream|DocumentFile|ContentResolver)\\b","explanation":"Code references file or content APIs. This common capability is informational."},
+    {"id":"SHELL_API","title":"Shell command capability","severity":"medium","pattern":"(?:Runtime\\.getRuntime\\s*\\(\\s*\\)\\.exec|ProcessBuilder\\s*\\(|Ljava/lang/Runtime;->exec)","explanation":"Code references a process execution API. A command was not observed."}
+  ]
+}

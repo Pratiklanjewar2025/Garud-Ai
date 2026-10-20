@@ -207,7 +207,7 @@ def cancel(investigation_id: UUID, request: Request, user=Depends(current_user),
     conn.execute("UPDATE investigations SET status='cancelled',updated_at=%s WHERE id=%s", (utcnow(), investigation_id))
     conn.execute("UPDATE analysis_runs SET status='skipped',ended_at=%s,updated_at=%s WHERE id=%s AND status IN ('pending','running')",
                  (utcnow(), utcnow(), row["latest_run_id"]))
-    conn.execute("UPDATE analysis_stage_runs SET state='skipped',coverage_status='not_run',updated_at=%s WHERE run_id=%s AND stage IN ('intake','static') AND state IN ('pending','running')",
+    conn.execute("UPDATE analysis_stage_runs SET state='skipped',coverage_status='not_run',updated_at=%s WHERE run_id=%s AND stage IN ('intake','static','code') AND state IN ('pending','running')",
                  (utcnow(), row["latest_run_id"]))
     event(conn, row["case_id"], row["latest_run_id"], "static" if row["status"] == "static" else "intake", "skipped", "investigation.cancelled")
     audit(conn, user["id"], row["case_id"], "investigation.cancel", "investigation", investigation_id)
@@ -236,6 +236,69 @@ def queue_static(investigation_id: UUID, request: Request, idempotency_key: str 
     event(conn, row["case_id"], run_id, "static", "pending", "static.queued")
     audit(conn, user["id"], row["case_id"], "static.queue", "analysis_run", run_id)
     return envelope(request, {"analysis_run_id": run_id, "status": "pending"})
+
+
+@router.post("/investigations/{investigation_id}/code", status_code=202)
+def queue_code(investigation_id: UUID, request: Request, idempotency_key: str | None = Header(None),
+               user=Depends(current_user), conn=Depends(get_db)):
+    rate_limit(f"code:{user['id']}", 20, 3600)
+    if not idempotency_key or len(idempotency_key) > 128:
+        raise Problem(422, "IDEMPOTENCY_REQUIRED", "Valid Idempotency-Key header required")
+    row = owned_investigation(conn, user["id"], investigation_id)
+    run_id = row["latest_run_id"]
+    conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (f"code:{run_id}",))
+    prior = conn.execute("SELECT state FROM analysis_stage_runs WHERE run_id=%s AND stage='code'", (run_id,)).fetchone()
+    if prior:
+        return envelope(request, {"analysis_run_id": run_id, "status": prior["state"]})
+    static = conn.execute("SELECT state FROM analysis_stage_runs WHERE run_id=%s AND stage='static'", (run_id,)).fetchone()
+    if row["status"] == "cancelled" or not static or static["state"] not in ("completed", "partial"):
+        raise Problem(409, "STATE_CONFLICT", "Completed structural analysis required before code analysis")
+    now = utcnow()
+    conn.execute("INSERT INTO analysis_stage_runs (id,run_id,stage,state,retry_no,coverage_status,created_at,updated_at) VALUES (%s,%s,'code','pending',0,'not_run',%s,%s)", (uuid4(), run_id, now, now))
+    event(conn, row["case_id"], run_id, "code", "pending", "code.queued")
+    audit(conn, user["id"], row["case_id"], "code.queue", "analysis_run", run_id)
+    return envelope(request, {"analysis_run_id": run_id, "status": "pending"})
+
+
+def code_view(request, conn, row, field, empty, kind):
+    result = conn.execute("SELECT * FROM code_results WHERE run_id=%s", (row["latest_run_id"],)).fetchone()
+    stage = conn.execute("SELECT state FROM analysis_stage_runs WHERE run_id=%s AND stage='code'", (row["latest_run_id"],)).fetchone()
+    refs = conn.execute("SELECT id FROM evidence_artifacts WHERE run_id=%s AND kind=%s", (row["latest_run_id"], kind)).fetchall() if result else []
+    if not result:
+        return envelope(request, {"schema_version": "1.0.0", "status": stage["state"] if stage else "skipped", "reason": "Code analysis has not completed", "items": empty, "gaps": [], "evidence_ids": []})
+    return envelope(request, {"schema_version": result["schema_version"], "status": result["status"], "reason": result["reason"],
+                              "items": result[field], "gaps": result["gaps"], "tool_versions": result["tool_versions"],
+                              "evidence_ids": [ref["id"] for ref in refs]})
+
+
+@router.get("/investigations/{investigation_id}/code")
+def code(investigation_id: UUID, request: Request, user=Depends(current_user), conn=Depends(get_db)):
+    row = owned_investigation(conn, user["id"], investigation_id)
+    response = code_view(request, conn, row, "capabilities", [], "code_sources")
+    result = conn.execute("SELECT decompilers,vulnerability_status,source_mapping FROM code_results WHERE run_id=%s", (row["latest_run_id"],)).fetchone()
+    response["data"].update({"decompilers": result["decompilers"] if result else {}, "vulnerability_status": result["vulnerability_status"] if result else "unsupported",
+                             "source_mapping": result["source_mapping"] if result else []})
+    return response
+
+
+@router.get("/investigations/{investigation_id}/evasion")
+def evasion(investigation_id: UUID, request: Request, user=Depends(current_user), conn=Depends(get_db)):
+    row = owned_investigation(conn, user["id"], investigation_id)
+    return code_view(request, conn, row, "evasion", [], "code_sources")
+
+
+@router.get("/investigations/{investigation_id}/libraries")
+def libraries(investigation_id: UUID, request: Request, user=Depends(current_user), conn=Depends(get_db)):
+    row = owned_investigation(conn, user["id"], investigation_id)
+    response = code_view(request, conn, row, "libraries", [], "code_inventory")
+    stored = conn.execute("SELECT id,case_id,run_id,sample_id,name,purl,version,license,source_confidence,detection_confidence,source_locator,evidence_id,created_at FROM libraries WHERE run_id=%s ORDER BY name", (row["latest_run_id"],)).fetchall()
+    response["data"]["items"] = [{"schema_version": "1.0.0", **{key: item[key] for key in ("id", "case_id", "run_id", "sample_id", "name", "purl", "version", "license", "source_confidence", "detection_confidence", "source_locator", "created_at")},
+                                    "evidence_ids": [item["evidence_id"]]} for item in stored]
+    result = conn.execute("SELECT native_libraries,vulnerabilities,vulnerability_status FROM code_results WHERE run_id=%s", (row["latest_run_id"],)).fetchone()
+    response["data"].update({"native_libraries": result["native_libraries"] if result else [],
+                             "vulnerabilities": result["vulnerabilities"] if result else [],
+                             "vulnerability_status": result["vulnerability_status"] if result else "unsupported"})
+    return response
 
 
 def static_record(conn, row):
@@ -313,17 +376,17 @@ def download(evidence_id: UUID, x_sensitive_export_reason: str | None = Header(N
                         (evidence_id, user["id"])).fetchone()
     if not item:
         raise Problem(404, "NOT_FOUND", "Evidence not found")
-    if item["kind"] == "static_manifest" and (not x_sensitive_export_reason or not 8 <= len(x_sensitive_export_reason) <= 200):
-        raise Problem(422, "EXPORT_REASON_REQUIRED", "Manifest export requires an explicit reason (8-200 characters)")
+    if item["kind"] in ("static_manifest", "code_sources") and (not x_sensitive_export_reason or not 8 <= len(x_sensitive_export_reason) <= 200):
+        raise Problem(422, "EXPORT_REASON_REQUIRED", "Sensitive source export requires an explicit reason (8-200 characters)")
     rate_limit(f"download:{user['id']}", 30)
     try:
         raw = read_decrypted(item["object_key"], item["sha256"], item["byte_length"])
     except Exception:
         raise Problem(503, "ARTIFACT_UNAVAILABLE", "Evidence artifact unavailable", retryable=True)
     audit(conn, user["id"], item["case_id"], "evidence.download", "evidence", evidence_id,
-          {"sensitive_export_reason": x_sensitive_export_reason} if item["kind"] == "static_manifest" else None)
+          {"sensitive_export_reason": x_sensitive_export_reason} if item["kind"] in ("static_manifest", "code_sources") else None)
     stream = io.BytesIO(raw)
-    suffix = ".apk" if item["kind"] == "apk_intake" else ".xml" if item["mime"] == "application/xml" else ".json"
+    suffix = ".apk" if item["kind"] == "apk_intake" else ".xml" if item["mime"] == "application/xml" else ".zip" if item["mime"] == "application/zip" else ".json"
     return StreamingResponse(iter(lambda: stream.read(1024 * 1024), b""), media_type=item["mime"],
                              headers={"Content-Disposition": f'attachment; filename="evidence-{evidence_id}{suffix}"',
                                       "Cache-Control": "no-store", "Content-Length": str(len(raw))})
