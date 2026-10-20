@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { apiGet, type EvidencePublic, type Finding, type Investigation, type ObservationKind } from './contracts';
 import './style.css';
+import CoreApp from './core';
 
 const FIXTURE_ID = '10000000-0000-4000-8000-000000000003';
 const kinds: Array<'all' | ObservationKind> = ['all', 'static', 'observed', 'inferred', 'external'];
@@ -118,4 +119,4 @@ function App() {
   </div>;
 }
 
-createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);
+createRoot(document.getElementById('root')!).render(<React.StrictMode>{window.location.port === '4174' ? <App /> : <CoreApp />}</React.StrictMode>);

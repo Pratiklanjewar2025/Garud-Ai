@@ -20,3 +20,7 @@ The synthetic XML manifest is not a packaged APK and was not scanned. `manifest.
 ## Follow-up prerequisites
 
 Phase 1 must implement persistent service credentials from local `.env`, real account bootstrap, database migration application, safe APK quarantine, stage outbox and queue, plus storage hash verification. A real APK fixture requires authorization and packaging before the Phase 1 intake smoke test. Android KVM and Ollama are future conditional requirements, not Phase 0 setup.
+
+## Phase 01 resolution
+
+The deferred real APK smoke test passed during Phase 01 with the public F-Droid 1.23.2 APK. It was parsed, stored, hash-verified, and processed as intake evidence without execution. See [Phase 01 handoff](phase-01-handoff.md) for the test record. The Phase 00 synthetic preview remains available on the separate `preview` Compose profile.

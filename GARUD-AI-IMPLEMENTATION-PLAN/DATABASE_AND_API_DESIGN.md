@@ -81,3 +81,15 @@ Each table includes `created_at timestamptz`, `updated_at`, generated UUID PK an
 - SSE event `{event_id,run_id,stage,status,percent,created_at}`. Percent means stages complete, never invented malware scan completeness.
 - API documentation from FastAPI OpenAPI frozen at P00 and contract tests gate subsequent changes; breaking changes increment schema version.
 - API uses investigator bearer auth except runner API signed short-lived lease and mTLS on isolated channel. All object access scoped to case ownership.
+
+## Phase 01 implemented intake extension
+
+Migration `0002_intake_pipeline` adds `auth_sessions` (rotating refresh hash and current access JWT ID), `sample_intakes` (one custody record per upload and case), `idempotency_records`, and `outbox_events`. `evidence_artifacts` has a unique `(run_id, kind)` key for idempotent intake evidence. The app uses one role, `investigator`, and operator-created accounts only.
+
+`POST /api/v1/auth/login` accepts `{email,password}` and returns signed 15-minute access and opaque rotating seven-day refresh tokens. `POST /api/v1/auth/refresh` rotates both tokens; `POST /api/v1/auth/logout` revokes the session. `GET /api/v1/auth/me` returns the account. All case and evidence routes check current session and case ownership. Requests with a forged or expired token get 401.
+
+`POST /api/v1/apks` accepts multipart `file` plus optional `case_id` and `title`. It creates a case when none is supplied and returns 202 with `case_id`, `sample_id`, SHA-256/SHA-1/MD5, `investigation_id`, `analysis_run_id`, and `status=queued`. SHA-1/MD5 are informational. An optional `Idempotency-Key` replays the same upload result; reuse with different content returns 409. Exact sample SHA-256 deduplication reuses encrypted bytes while every upload gets a separate `sample_intakes` custody record. `POST /api/v1/investigations` accepts `{case_id,sample_id}` and requires `Idempotency-Key`.
+
+`GET /api/v1/cases` and `GET /api/v1/investigations` return `data` arrays with `meta.cursor`; `limit` is 1–100. `GET /api/v1/investigations/{id}` returns the versioned Investigation schema. `GET /api/v1/investigations/{id}/findings` is empty in Phase 01 because intake does not produce malware findings. `GET /api/v1/investigations/{id}/evidence` omits internal object keys. `GET /api/v1/evidence/{id}/download` requires a signed bearer token and case ownership, then decrypts and verifies the object before streaming. `GET /api/v1/investigations/{id}/events` is an SSE stream of outbox events, reconnectable with `cursor`. The UI polls status every five seconds if SSE is unavailable. `POST /api/v1/investigations/{id}/cancel` stops pending/running intake without creating evidence.
+
+Intake evidence is `schema_version=1.0.0`, `kind=apk_intake`, `observation_kind=static`, `validation_result=verified`, with source tool `garud-intake` and a source sample locator. The worker records intake completed, static analysis unsupported, and overall run/investigation partial. No clean verdict or observed runtime behavior is emitted.

@@ -1,0 +1,271 @@
+import hashlib
+import io
+import json
+import time
+from datetime import datetime
+from uuid import UUID, uuid4
+
+from fastapi import APIRouter, Depends, File, Form, Header, Request, UploadFile
+from fastapi.responses import StreamingResponse
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, Field
+
+from api.app.auth.security import current_user, rate_limit
+from api.app.db import audit, event, get_db, utcnow
+from api.app.errors import Problem
+from api.app.storage.apk import receive_apk
+from api.app.storage.objects import read_decrypted, upload_encrypted
+
+router = APIRouter(prefix="/api/v1", tags=["investigations"])
+
+
+def envelope(request, data, **meta):
+    return {"data": data, "meta": {"trace_id": request.state.trace_id, **meta}}
+
+
+def as_investigation(row):
+    return {"schema_version": "1.0.0", **{key: row[key] for key in ("id", "case_id", "sample_id", "latest_run_id", "status", "coverage_status", "created_at", "updated_at")}}
+
+
+def owned_case(conn, user_id, case_id):
+    row = conn.execute("SELECT * FROM cases WHERE id=%s AND owner_id=%s", (case_id, user_id)).fetchone()
+    if not row:
+        raise Problem(404, "NOT_FOUND", "Case not found")
+    return row
+
+
+def owned_investigation(conn, user_id, investigation_id):
+    row = conn.execute("SELECT i.* FROM investigations i JOIN cases c ON c.id=i.case_id WHERE i.id=%s AND c.owner_id=%s",
+                       (investigation_id, user_id)).fetchone()
+    if not row:
+        raise Problem(404, "NOT_FOUND", "Investigation not found")
+    return row
+
+
+def create_run(conn, user_id, case_id, sample_id, trace_id):
+    now, inv_id, run_id = utcnow(), uuid4(), uuid4()
+    conn.execute("INSERT INTO investigations (id,case_id,sample_id,latest_run_id,status,coverage_status,created_at,updated_at) VALUES (%s,%s,%s,NULL,'queued','not_run',%s,%s)",
+                 (inv_id, case_id, sample_id, now, now))
+    conn.execute("INSERT INTO analysis_runs (id,case_id,sample_id,investigation_id,analyzer_profile,tool_versions,sandbox_profile,trace_id,status,created_at,updated_at) VALUES (%s,%s,%s,%s,'intake-v1',%s,NULL,%s,'pending',%s,%s)",
+                 (run_id, case_id, sample_id, inv_id, Jsonb({"garud_intake": "1.0.0"}), trace_id, now, now))
+    conn.execute("UPDATE investigations SET latest_run_id=%s WHERE id=%s", (run_id, inv_id))
+    conn.execute("INSERT INTO analysis_stage_runs (id,run_id,stage,state,retry_no,coverage_status,created_at,updated_at) VALUES (%s,%s,'intake','pending',0,'not_run',%s,%s)",
+                 (uuid4(), run_id, now, now))
+    event(conn, case_id, run_id, "intake", "pending", "intake.queued", {"investigation_id": str(inv_id)})
+    audit(conn, user_id, case_id, "investigation.create", "investigation", inv_id, {"run_id": str(run_id)})
+    return inv_id, run_id
+
+
+class CaseInput(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+
+
+@router.post("/cases", status_code=201)
+def create_case(body: CaseInput, request: Request, idempotency_key: str | None = Header(None),
+                user=Depends(current_user), conn=Depends(get_db)):
+    rate_limit(f"case:{user['id']}", 30)
+    if idempotency_key:
+        if len(idempotency_key) > 128:
+            raise Problem(422, "INVALID_SCHEMA", "Idempotency key is too long")
+        request_hash = hashlib.sha256(body.title.encode()).hexdigest()
+        conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (f"{user['id']}:case.create:{idempotency_key}",))
+        prior = conn.execute("SELECT request_hash,response_json FROM idempotency_records WHERE owner_id=%s AND scope='case.create' AND key=%s", (user["id"], idempotency_key)).fetchone()
+        if prior:
+            if prior["request_hash"] != request_hash:
+                raise Problem(409, "IDEMPOTENCY_CONFLICT", "Idempotency key was used for another case")
+            return envelope(request, prior["response_json"])
+    now, case_id = utcnow(), uuid4()
+    case_no = f"GARUD-{now:%Y%m%d}-{str(case_id)[:8].upper()}"
+    conn.execute("INSERT INTO cases (id,owner_id,case_no,title,status,created_at,updated_at) VALUES (%s,%s,%s,%s,'open',%s,%s)",
+                 (case_id, user["id"], case_no, body.title, now, now))
+    audit(conn, user["id"], case_id, "case.create", "case", case_id)
+    data = {"id": str(case_id), "case_no": case_no, "title": body.title}
+    if idempotency_key:
+        conn.execute("INSERT INTO idempotency_records (id,owner_id,scope,key,request_hash,response_json,status_code,created_at) VALUES (%s,%s,'case.create',%s,%s,%s,201,%s)",
+                     (uuid4(), user["id"], idempotency_key, request_hash, Jsonb(data), utcnow()))
+    return envelope(request, data)
+
+
+@router.get("/cases")
+def cases(request: Request, cursor: datetime | None = None, limit: int = 20, user=Depends(current_user), conn=Depends(get_db)):
+    if not 1 <= limit <= 100:
+        raise Problem(422, "INVALID_SCHEMA", "Limit must be between 1 and 100")
+    rows = conn.execute("SELECT id,case_no,title,status,created_at FROM cases WHERE owner_id=%s AND (%s::timestamptz IS NULL OR created_at < %s) ORDER BY created_at DESC LIMIT %s",
+                        (user["id"], cursor, cursor, limit + 1)).fetchall()
+    return envelope(request, rows[:limit], cursor=rows[limit - 1]["created_at"].isoformat() if len(rows) > limit else None)
+
+
+@router.post("/apks", status_code=202)
+def upload_apk(request: Request, file: UploadFile = File(...), case_id: UUID | None = Form(None),
+               title: str = Form("APK intake"), idempotency_key: str | None = Header(None),
+               user=Depends(current_user), conn=Depends(get_db)):
+    rate_limit(f"upload:{user['id']}", 12, 3600)
+    if len(title) > 200 or not title.strip():
+        raise Problem(422, "INVALID_SCHEMA", "Case title is invalid")
+    if case_id:
+        owned_case(conn, user["id"], case_id)
+    apk = receive_apk(file)
+    try:
+        if idempotency_key:
+            if len(idempotency_key) > 128:
+                raise Problem(422, "INVALID_SCHEMA", "Idempotency key is too long")
+            request_hash = hashlib.sha256(f"{case_id}:{title}:{apk.sha256}".encode()).hexdigest()
+            conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"{user['id']}:apk.upload:{idempotency_key}",))
+            prior = conn.execute("SELECT request_hash,response_json FROM idempotency_records WHERE owner_id=%s AND scope='apk.upload' AND key=%s",
+                                 (user["id"], idempotency_key)).fetchone()
+            if prior:
+                if prior["request_hash"] != request_hash:
+                    raise Problem(409, "IDEMPOTENCY_CONFLICT", "Idempotency key was used for another upload")
+                return envelope(request, prior["response_json"])
+        # Advisory lock keeps object creation and sample metadata single-writer per digest.
+        conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (apk.sha256,))
+        sample = conn.execute("SELECT id,object_key FROM apk_samples WHERE sha256=%s", (apk.sha256,)).fetchone()
+        if sample:
+            sample_id = sample["id"]
+        else:
+            key = upload_encrypted(apk.path, apk.sha256)
+            sample_id, now = uuid4(), utcnow()
+            conn.execute("INSERT INTO apk_samples (id,sha256,sha1,md5,object_key,size,created_at,updated_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                         (sample_id, apk.sha256, apk.sha1, apk.md5, key, apk.size, now, now))
+        if not case_id:
+            case_id, now = uuid4(), utcnow()
+            case_no = f"GARUD-{now:%Y%m%d}-{str(case_id)[:8].upper()}"
+            conn.execute("INSERT INTO cases (id,owner_id,case_no,title,status,created_at,updated_at) VALUES (%s,%s,%s,%s,'open',%s,%s)",
+                         (case_id, user["id"], case_no, title.strip(), now, now))
+            audit(conn, user["id"], case_id, "case.create", "case", case_id)
+        intake_id = uuid4()
+        conn.execute("INSERT INTO sample_intakes (id,case_id,sample_id,uploader_id,sha256,created_at) VALUES (%s,%s,%s,%s,%s,%s)",
+                     (intake_id, case_id, sample_id, user["id"], apk.sha256, utcnow()))
+        audit(conn, user["id"], case_id, "apk.intake", "sample_intake", intake_id,
+              {"sha256": apk.sha256, "size": apk.size, "deduplicated": bool(sample)})
+        inv_id, run_id = create_run(conn, user["id"], case_id, sample_id, request.state.trace_id)
+        data = {"case_id": str(case_id), "sample_id": str(sample_id), "sha256": apk.sha256,
+                "sha1": apk.sha1, "md5": apk.md5, "investigation_id": str(inv_id),
+                "analysis_run_id": str(run_id), "status": "queued"}
+        if idempotency_key:
+            conn.execute("INSERT INTO idempotency_records (id,owner_id,scope,key,request_hash,response_json,status_code,created_at) VALUES (%s,%s,'apk.upload',%s,%s,%s,202,%s)",
+                         (uuid4(), user["id"], idempotency_key, request_hash, Jsonb(data), utcnow()))
+        return envelope(request, data)
+    except Problem:
+        raise
+    except Exception:
+        raise Problem(503, "STORAGE_UNAVAILABLE", "Storage is temporarily unavailable", retryable=True)
+    finally:
+        apk.cleanup()
+
+
+class InvestigationInput(BaseModel):
+    case_id: UUID
+    sample_id: UUID
+
+
+@router.post("/investigations", status_code=202)
+def create_investigation(body: InvestigationInput, request: Request, idempotency_key: str | None = Header(None),
+                         user=Depends(current_user), conn=Depends(get_db)):
+    rate_limit(f"investigation:{user['id']}", 30, 3600)
+    owned_case(conn, user["id"], body.case_id)
+    if not conn.execute("SELECT 1 FROM sample_intakes WHERE case_id=%s AND sample_id=%s", (body.case_id, body.sample_id)).fetchone():
+        raise Problem(404, "NOT_FOUND", "Sample not found in case")
+    if not idempotency_key or len(idempotency_key) > 128:
+        raise Problem(422, "IDEMPOTENCY_REQUIRED", "Valid Idempotency-Key header required")
+    request_hash = hashlib.sha256(f"{body.case_id}:{body.sample_id}".encode()).hexdigest()
+    scope = "investigation.create"
+    conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"{user['id']}:{scope}:{idempotency_key}",))
+    prior = conn.execute("SELECT request_hash,response_json FROM idempotency_records WHERE owner_id=%s AND scope=%s AND key=%s",
+                         (user["id"], scope, idempotency_key)).fetchone()
+    if prior:
+        if prior["request_hash"] != request_hash:
+            raise Problem(409, "IDEMPOTENCY_CONFLICT", "Idempotency key was used for another request")
+        return envelope(request, prior["response_json"])
+    inv_id, run_id = create_run(conn, user["id"], body.case_id, body.sample_id, request.state.trace_id)
+    data = {"id": str(inv_id), "analysis_run_id": str(run_id), "status": "queued"}
+    conn.execute("INSERT INTO idempotency_records (id,owner_id,scope,key,request_hash,response_json,status_code,created_at) VALUES (%s,%s,%s,%s,%s,%s,202,%s)",
+                 (uuid4(), user["id"], scope, idempotency_key, request_hash, Jsonb(data), utcnow()))
+    return envelope(request, data)
+
+
+@router.get("/investigations")
+def investigations(request: Request, cursor: datetime | None = None, limit: int = 20,
+                   user=Depends(current_user), conn=Depends(get_db)):
+    if not 1 <= limit <= 100:
+        raise Problem(422, "INVALID_SCHEMA", "Limit must be between 1 and 100")
+    rows = conn.execute("SELECT i.* FROM investigations i JOIN cases c ON c.id=i.case_id WHERE c.owner_id=%s AND (%s::timestamptz IS NULL OR i.created_at < %s) ORDER BY i.created_at DESC LIMIT %s",
+                        (user["id"], cursor, cursor, limit + 1)).fetchall()
+    return envelope(request, [as_investigation(row) for row in rows[:limit]], cursor=rows[limit - 1]["created_at"].isoformat() if len(rows) > limit else None)
+
+
+@router.get("/investigations/{investigation_id}")
+def investigation(investigation_id: UUID, request: Request, user=Depends(current_user), conn=Depends(get_db)):
+    return envelope(request, as_investigation(owned_investigation(conn, user["id"], investigation_id)))
+
+
+@router.post("/investigations/{investigation_id}/cancel")
+def cancel(investigation_id: UUID, request: Request, user=Depends(current_user), conn=Depends(get_db)):
+    row = owned_investigation(conn, user["id"], investigation_id)
+    if row["status"] not in ("queued", "intake"):
+        raise Problem(409, "STATE_CONFLICT", "Only queued or running intake can be cancelled")
+    conn.execute("UPDATE investigations SET status='cancelled',updated_at=%s WHERE id=%s", (utcnow(), investigation_id))
+    conn.execute("UPDATE analysis_runs SET status='skipped',ended_at=%s,updated_at=%s WHERE id=%s AND status IN ('pending','running')",
+                 (utcnow(), utcnow(), row["latest_run_id"]))
+    conn.execute("UPDATE analysis_stage_runs SET state='skipped',coverage_status='not_run',updated_at=%s WHERE run_id=%s AND stage='intake' AND state IN ('pending','running')",
+                 (utcnow(), row["latest_run_id"]))
+    event(conn, row["case_id"], row["latest_run_id"], "intake", "skipped", "investigation.cancelled")
+    audit(conn, user["id"], row["case_id"], "investigation.cancel", "investigation", investigation_id)
+    return envelope(request, {"id": investigation_id, "status": "cancelled"})
+
+
+@router.get("/investigations/{investigation_id}/findings")
+def findings(investigation_id: UUID, request: Request, user=Depends(current_user), conn=Depends(get_db)):
+    owned_investigation(conn, user["id"], investigation_id)
+    return envelope(request, [])
+
+
+@router.get("/investigations/{investigation_id}/evidence")
+def evidence(investigation_id: UUID, request: Request, user=Depends(current_user), conn=Depends(get_db)):
+    row = owned_investigation(conn, user["id"], investigation_id)
+    items = conn.execute("SELECT id,case_id,run_id,schema_version,kind,observation_kind,sha256,byte_length,mime,source_tool,tool_version,source_locator,chain_event_id,validation_result,created_at FROM evidence_artifacts WHERE run_id=%s ORDER BY created_at",
+                         (row["latest_run_id"],)).fetchall()
+    return envelope(request, items)
+
+
+@router.get("/evidence/{evidence_id}/download")
+def download(evidence_id: UUID, user=Depends(current_user), conn=Depends(get_db)):
+    item = conn.execute("SELECT e.* FROM evidence_artifacts e JOIN cases c ON c.id=e.case_id WHERE e.id=%s AND c.owner_id=%s",
+                        (evidence_id, user["id"])).fetchone()
+    if not item:
+        raise Problem(404, "NOT_FOUND", "Evidence not found")
+    rate_limit(f"download:{user['id']}", 30)
+    try:
+        raw = read_decrypted(item["object_key"], item["sha256"], item["byte_length"])
+    except Exception:
+        raise Problem(503, "ARTIFACT_UNAVAILABLE", "Evidence artifact unavailable", retryable=True)
+    audit(conn, user["id"], item["case_id"], "evidence.download", "evidence", evidence_id)
+    stream = io.BytesIO(raw)
+    return StreamingResponse(iter(lambda: stream.read(1024 * 1024), b""), media_type=item["mime"],
+                             headers={"Content-Disposition": f'attachment; filename="evidence-{evidence_id}.apk"',
+                                      "Cache-Control": "no-store", "Content-Length": str(len(raw))})
+
+
+@router.get("/investigations/{investigation_id}/events")
+def events(investigation_id: UUID, request: Request, cursor: int = 0,
+           user=Depends(current_user), conn=Depends(get_db)):
+    row = owned_investigation(conn, user["id"], investigation_id)
+    if cursor < 0:
+        raise Problem(422, "INVALID_SCHEMA", "Cursor must be nonnegative")
+    run_id = row["latest_run_id"]
+    # A bounded stream reconnects using the last event ID; scoped before starting.
+    def stream():
+        from api.app.db import connection
+        current = cursor
+        for _ in range(30):
+            with connection() as fresh:
+                items = fresh.execute("SELECT id,event_type,stage,status,payload,created_at FROM outbox_events WHERE run_id=%s AND id>%s ORDER BY id LIMIT 100", (run_id, current)).fetchall()
+            for item in items:
+                current = item["id"]
+                payload = {**item, "event_id": item["id"], "run_id": str(run_id),
+                           "created_at": item["created_at"].isoformat()}
+                yield f"id: {current}\nevent: progress\ndata: {json.dumps(payload)}\n\n"
+            if not items:
+                yield ": heartbeat\n\n"
+            time.sleep(1)
+    return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})

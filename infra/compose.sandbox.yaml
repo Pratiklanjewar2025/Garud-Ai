@@ -1,0 +1,13 @@
+# Phase 01 preflight only. No APK is mounted or executed here.
+services:
+  sandbox-preflight:
+    profiles: [optional-sandbox]
+    image: alpine:3.22.1
+    command: [sh, -ec, "test -c /dev/kvm && echo KVM_available"]
+    devices: [/dev/kvm:/dev/kvm]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [sandbox-isolated]
+
+networks:
+  sandbox-isolated: {internal: true}

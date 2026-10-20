@@ -1,6 +1,6 @@
 # GARUD-AI — Implementation Blueprint
 
-**Status: PLANNING ONLY. No application is claimed implemented.** Created 2026-10-19 from the supplied GARUD-AI master requirements and 2-page PDF task list, cross-checked against the 6 PS requirements and 8 USPs in the conversation. No role/member assignments.
+**Status: Roadmap. Phases 00 and 01 are implemented; later phase documents remain plans.** See [project progress](../docs/progress.md) and the [Phase 01 handoff](../docs/phase-01-handoff.md). Created 2026-10-19 from the supplied GARUD-AI master requirements and 2-page PDF task list, cross-checked against the 6 PS requirements and 8 USPs in the conversation. No role/member assignments.
 
 ## Exact phase count: 13
 

@@ -1,10 +1,34 @@
 # GARUD-AI
 
-Phase 0 contract and fixture workspace. This is a **synthetic preview**, not an APK scanner or production authentication service. The approved roadmap lives in [GARUD-AI-IMPLEMENTATION-PLAN/README.md](GARUD-AI-IMPLEMENTATION-PLAN/README.md).
+Phase 01 adds an authenticated APK intake and durable job pipeline to the Phase 00 contracts. Intake verifies the stored file; static and dynamic malware analysis remain later phases. The approved roadmap lives in [GARUD-AI-IMPLEMENTATION-PLAN/README.md](GARUD-AI-IMPLEMENTATION-PLAN/README.md).
+
+## Phase 01 core
+
+The `core` Compose profile runs React, a reverse proxy, FastAPI, Celery worker and beat, PostgreSQL with pgvector, Redis, and MinIO. APKs are validated as bounded ZIP archives, encrypted before quarantine storage, identified by SHA-256, and attached to separate case custody records. The worker writes versioned intake evidence and marks analysis coverage `partial`. It never executes APK content.
+
+Copy `infra/env.example` to `.env` at the repository root and replace every `replace-` value with independent random secrets. `ARTIFACT_ENCRYPTION_KEY` must be base64 of exactly 32 random bytes; `JWT_SIGNING_KEY` must be at least 32 characters. Keep `.env` private. Then run:
+
+```powershell
+docker compose --env-file .env -f infra/compose.yaml --profile core config --quiet
+docker compose --env-file .env -f infra/compose.yaml --profile core up -d --build
+docker compose --env-file .env -f infra/compose.yaml --profile core ps
+```
+
+Create each investigator explicitly. The command reads a password from standard input and requires 12–256 characters; use a private input method rather than putting a password in the command line. For example, in PowerShell:
+
+```powershell
+$secret = Read-Host 'New investigator password' -AsSecureString
+$plain = [System.Net.NetworkCredential]::new('', $secret).Password
+$plain | docker compose --env-file .env -f infra/compose.yaml exec -T api python -m api.app.auth.bootstrap investigator@example.com --stdin-password
+Remove-Variable plain
+```
+
+Open `http://localhost:4173`. Sign in, upload an authorized APK, and follow intake progress. The encrypted object store and database use persistent Docker volumes. For a synthetic and an authorized real APK smoke test, run `python tests/phase01_smoke.py path/to/authorized.apk`. The local APK remains ignored by Git. See [Phase 01 handoff](docs/phase-01-handoff.md) for tested results and limitations.
 
 ## Phase 0 contents
 
 - `contracts/schemas/`: JSON Schema 2020-12 records, version `1.0.0`.
+- `contracts/openapi-phase01.json`: generated and validated real API routes; `contracts/openapi.yaml` retains the Phase 00 preview contract.
 - `contracts/openapi.yaml`: mock read interface and Phase 1 endpoint contracts.
 - `api/mock_app.py`: read-only FastAPI fixture server with an environment-supplied preview token.
 - `frontend/`: typed React investigation preview backed by the mock API.
@@ -22,6 +46,6 @@ npm ci
 npm run build
 ```
 
-For the mock preview, copy `infra/env.example` to `.env` and replace `MOCK_BEARER_TOKEN` with a random local token. Run `docker compose --env-file .env -f infra/compose.yaml --profile core up -d --build` when Docker Desktop's Linux engine is available. Open `http://localhost:4173`, enter that token, and load the synthetic case. The mock API is at `http://localhost:8000`; no upload, scanning, storage, or report generation is active in Phase 0. `docker compose --env-file .env -f infra/compose.yaml --profile core config --quiet` validates configuration without starting the engine.
+The Phase 00 mock remains available with `docker compose --env-file .env -f infra/compose.yaml --profile preview up -d --build`. Open `http://localhost:4174`, enter `MOCK_BEARER_TOKEN`, and load the synthetic case. The preview is separate from real case data.
 
-Do not use the mock token as a real investigator credential. Do not submit real APKs to this preview. Phase 1 replaces the fixture API with authenticated intake, durable storage, a queue, and a real Compose core.
+Do not use the mock token as a real investigator credential. Do not submit real APKs to the preview.

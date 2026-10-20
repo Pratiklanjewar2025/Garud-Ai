@@ -7,12 +7,12 @@
 frontend/dist
 GARUD-AI-IMPLEMENTATION-PLAN
 docs
-db
+!db
 contracts
 analysis
 intelligence
 report
-workers
+!workers
 *.apk
 *.aab
 *.apks

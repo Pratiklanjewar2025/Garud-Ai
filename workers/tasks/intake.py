@@ -1,0 +1,65 @@
+"""Durable, idempotent intake. Does not execute or scan APK code."""
+import hashlib
+from uuid import UUID, uuid4
+
+from celery import Celery
+from celery.exceptions import Retry
+from psycopg.types.json import Jsonb
+
+from api.app.config import settings
+from api.app.db import connection, event, utcnow
+from api.app.storage.objects import read_decrypted
+
+app = Celery("garud", broker=settings().redis_url, backend=settings().redis_url)
+app.conf.update(task_serializer="json", accept_content=["json"], result_serializer="json",
+                task_acks_late=True, worker_prefetch_multiplier=1, task_time_limit=180,
+                task_soft_time_limit=150, beat_schedule={"dispatch-intake": {"task": "garud.dispatch", "schedule": 3.0}})
+
+
+@app.task(name="garud.dispatch")
+def dispatch():
+    with connection() as conn:
+        rows = conn.execute("SELECT id,run_id FROM outbox_events WHERE event_type='intake.queued' AND published_at IS NULL ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED").fetchall()
+        for row in rows:
+            process_intake.apply_async(args=[str(row["run_id"])], task_id=f"intake-{row['run_id']}")
+            conn.execute("UPDATE outbox_events SET published_at=%s WHERE id=%s", (utcnow(), row["id"]))
+    return len(rows)
+
+
+@app.task(name="garud.intake", bind=True, max_retries=3, default_retry_delay=5)
+def process_intake(self, run_id: str):
+    run_uuid = UUID(run_id)
+    with connection() as conn:
+        run = conn.execute("SELECT r.*,i.status AS investigation_status,s.sha256,s.object_key,s.size FROM analysis_runs r JOIN investigations i ON i.id=r.investigation_id JOIN apk_samples s ON s.id=r.sample_id WHERE r.id=%s FOR UPDATE OF r,i", (run_uuid,)).fetchone()
+        if not run or run["status"] in ("completed", "partial", "skipped") or run["investigation_status"] == "cancelled":
+            return "already-finished"
+        now = utcnow()
+        conn.execute("UPDATE analysis_runs SET status='running',started_at=COALESCE(started_at,%s),updated_at=%s WHERE id=%s", (now, now, run_uuid))
+        conn.execute("UPDATE investigations SET status='intake',updated_at=%s WHERE id=%s AND status='queued'", (now, run["investigation_id"]))
+        conn.execute("UPDATE analysis_stage_runs SET state='running',updated_at=%s WHERE run_id=%s AND stage='intake' AND state='pending'", (now, run_uuid))
+        event(conn, run["case_id"], run_uuid, "intake", "running")
+    try:
+        raw = read_decrypted(run["object_key"], run["sha256"], run["size"])
+    except Exception as exc:
+        if self.request.retries < self.max_retries:
+            raise self.retry(exc=exc, countdown=5 * (2 ** self.request.retries))
+        with connection() as conn:
+            now = utcnow()
+            conn.execute("UPDATE analysis_runs SET status='failed',ended_at=%s,updated_at=%s WHERE id=%s AND status='running'", (now, now, run_uuid))
+            conn.execute("UPDATE investigations SET status='failed',coverage_status='unknown',updated_at=%s WHERE id=%s AND status='intake'", (now, run["investigation_id"]))
+            conn.execute("UPDATE analysis_stage_runs SET state='failed',error_code='ARTIFACT_UNAVAILABLE',coverage_status='unknown',updated_at=%s WHERE run_id=%s AND stage='intake'", (now, run_uuid))
+            event(conn, run["case_id"], run_uuid, "intake", "failed", payload={"code": "ARTIFACT_UNAVAILABLE"})
+        return "failed"
+    with connection() as conn:
+        current = conn.execute("SELECT i.status FROM investigations i WHERE i.id=%s FOR UPDATE", (run["investigation_id"],)).fetchone()
+        if current["status"] == "cancelled":
+            return "cancelled"
+        now, evidence_id = utcnow(), uuid4()
+        conn.execute("INSERT INTO evidence_artifacts (id,case_id,run_id,schema_version,kind,observation_kind,sha256,byte_length,mime,object_key,source_tool,tool_version,source_locator,chain_event_id,validation_result,created_at,updated_at) VALUES (%s,%s,%s,'1.0.0','apk_intake','static',%s,%s,'application/vnd.android.package-archive',%s,'garud-intake','1.0.0',%s,NULL,'verified',%s,%s) ON CONFLICT (run_id,kind) DO NOTHING",
+                     (evidence_id, run["case_id"], run_uuid, run["sha256"], len(raw), run["object_key"], Jsonb({"sample_id": str(run["sample_id"])}), now, now))
+        conn.execute("UPDATE analysis_stage_runs SET state='completed',coverage_status='complete',updated_at=%s WHERE run_id=%s AND stage='intake'", (now, run_uuid))
+        conn.execute("UPDATE analysis_runs SET status='partial',ended_at=%s,updated_at=%s WHERE id=%s", (now, now, run_uuid))
+        conn.execute("UPDATE investigations SET status='partial',coverage_status='partial',updated_at=%s WHERE id=%s", (now, run["investigation_id"]))
+        event(conn, run["case_id"], run_uuid, "intake", "completed", payload={"sha256": run["sha256"]})
+        event(conn, run["case_id"], run_uuid, "static", "unsupported", payload={"reason": "Static scanner is scheduled for Phase 02"})
+    return "partial"
