@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garud-ai.local/contracts/1.0.0/UIGraph.json",
+  "title": "UIGraph",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "stage_result": {
+      "enum": [
+        "pending",
+        "running",
+        "completed",
+        "partial",
+        "failed",
+        "unsupported",
+        "skipped"
+      ]
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "case_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "run_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "sample_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "status": {
+      "$ref": "#/$defs/stage_result"
+    },
+    "reason": {
+      "type": ["string", "null"]
+    },
+    "root_state_id": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "screens_visited": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "screens_attempted": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "transitions_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "budget": {
+      "type": "object"
+    },
+    "coverage": {
+      "type": "object"
+    },
+    "states": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "case_id",
+          "run_id",
+          "state_hash",
+          "activity",
+          "coverage_status",
+          "structure_summary"
+        ]
+      }
+    },
+    "transitions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "case_id",
+          "run_id",
+          "source_state_id",
+          "target_state_id",
+          "action"
+        ]
+      }
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "case_id",
+    "run_id",
+    "sample_id",
+    "status",
+    "screens_visited",
+    "screens_attempted",
+    "transitions_count",
+    "states",
+    "transitions",
+    "gaps"
+  ]
+}

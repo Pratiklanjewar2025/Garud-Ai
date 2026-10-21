@@ -56,3 +56,13 @@ Do not use the mock token as a real investigator credential. Do not submit real 
 ## Phase 04 status and setup
 
 The Runtime tab reports `unsupported` when the isolated runner is not configured and never invents observations. `python tests/phase04_smoke.py` verifies that fallback and owner isolation; `python tests/phase04_ui_smoke.py` checks the browser layout. The external signed RPC test and its limitations are recorded in [Phase 04 verification](docs/phase-04-verification.md). Real Android execution requires the separate host, KVM, network namespace, sinkhole, mTLS gateway and operator checks in [Phase 04 setup](docs/phase-04-setup.md). Leave `RUNNER_ENABLED=false` until those steps are complete.
+
+## Phase 05 Digital Twin UI exploration and controlled replay
+
+Phase 05 establishes deterministic UI state normalization, model-guided navigation graph synthesis, sensitive value redaction (`[REDACTED]`), security screen guards, and reproducible interaction trace replay.
+
+- Interactive **Digital Twin** tab in the investigation workspace (`State Graph`, `Interaction Replay`, `Accessible View`).
+- Celery task `garud.explore` persists normalized states and action transitions to PostgreSQL (`0007_digital_twin (head)`) and encrypted JSON graph artifacts to MinIO.
+- OpenAPI specification: `contracts/openapi-phase05.json`.
+- Automated smoke tests: `python tests/phase05_smoke.py` and `python tests/phase05_ui_smoke.py`.
+- Documentation: [Phase 05 handoff](docs/phase-05-handoff.md) and [Phase 05 verification](docs/phase-05-verification.md).

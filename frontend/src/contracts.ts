@@ -75,6 +75,116 @@ export interface RuntimeEvent { id: UUID; event_type: string; timestamp: string;
 export interface NetworkObservation { id: UUID; timestamp: string; protocol: string; destination_ip: string | null; destination_port: number | null; dns_name: string | null; http_metadata: Record<string, string>; evidence_ids: UUID[] }
 export interface RuntimeView { status: StaticView<unknown>['status'] | 'leased'; reason: string | null; runner_available: boolean; coverage: Record<string, 'observed' | 'unavailable' | 'unknown'>; gaps: string[]; install_status: string; launch_status: string; events: RuntimeEvent[]; network: NetworkObservation[] }
 
+export interface UIElementView {
+  resource_id: string | null;
+  class_name: string;
+  text: string | null;
+  content_desc?: string | null;
+  bounds: [number, number, number, number];
+  clickable: boolean;
+  editable: boolean;
+  sensitive: boolean;
+  guards: string[];
+}
+
+export interface UIStateView {
+  id: UUID;
+  case_id: UUID;
+  run_id: UUID;
+  state_hash: string;
+  activity: string;
+  role: string;
+  screenshot_evidence_id: UUID | null;
+  ui_xml_evidence_id: UUID | null;
+  captured_at: string;
+  coverage_status: string;
+  structure_summary: {
+    role: string;
+    total_elements: number;
+    clickable_elements: number;
+    editable_inputs: number;
+    sensitive_fields: number;
+    guards: string[];
+    has_sensitive_inputs: boolean;
+  };
+  elements: UIElementView[];
+  is_launcher: boolean;
+  is_exported: boolean;
+}
+
+export interface UITransitionView {
+  id: UUID;
+  case_id: UUID;
+  run_id: UUID;
+  source_state_id: UUID;
+  target_state_id: UUID;
+  action: {
+    action_type: string;
+    target_resource_id?: string | null;
+    target_class?: string | null;
+    target_text?: string | null;
+    value?: string | null;
+    timestamp: string;
+  };
+  event_range: {
+    start_time: string;
+    end_time: string;
+    behavior_event_ids: UUID[];
+    network_observation_ids: UUID[];
+  };
+  created_at: string;
+}
+
+export interface UIGraphView {
+  schema_version: '1.0.0';
+  case_id: UUID;
+  run_id: UUID;
+  sample_id: UUID;
+  status: StaticView<unknown>['status'];
+  reason: string | null;
+  root_state_id: UUID | null;
+  screens_visited: number;
+  screens_attempted: number;
+  transitions_count: number;
+  budget: { max_actions: number; max_depth: number; timeout_seconds: number };
+  coverage: { visited_activities: number; total_activities: number; coverage_percentage: number };
+  states: UIStateView[];
+  transitions: UITransitionView[];
+  gaps: string[];
+}
+
+export interface UIReplayStep {
+  step_no: number;
+  transition_id: UUID;
+  source_state_id: UUID;
+  target_state_id: UUID;
+  source_activity: string;
+  target_activity: string;
+  action: {
+    type: string;
+    target_resource_id?: string | null;
+    target_text?: string | null;
+    value_redacted: boolean;
+  };
+  status: string;
+}
+
+export interface UIReplayView {
+  schema_version: '1.0.0';
+  case_id: UUID;
+  run_id: UUID;
+  sample_id: UUID;
+  status: string;
+  reproducible: boolean;
+  initial_state_id: UUID | null;
+  final_state_id: UUID | null;
+  steps_count: number;
+  steps: UIReplayStep[];
+  environment: Record<string, unknown>;
+  deviations: string[];
+  gaps: string[];
+}
+
 export interface EvidencePublic {
   schema_version: '1.0.0';
   id: UUID;
