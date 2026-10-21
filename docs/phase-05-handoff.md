@@ -52,3 +52,4 @@ Phase 05 implements the **GARUD-AI Digital Twin UI exploration and controlled re
 ## 3. OpenAPI Contract
 
 - Updated `contracts/openapi-phase05.json` documenting 34 API endpoints and Draft 2020-12 versioned schemas.
+

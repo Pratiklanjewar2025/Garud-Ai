@@ -74,3 +74,4 @@ def downgrade():
     op.drop_table("ui_transitions")
     op.drop_table("ui_states")
     op.drop_table("ui_explorations")
+

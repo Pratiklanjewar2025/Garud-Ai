@@ -8,8 +8,6 @@ frontend/dist
 GARUD-AI-IMPLEMENTATION-PLAN
 docs
 !db
-intelligence
-report
 !workers
 *.apk
 *.aab

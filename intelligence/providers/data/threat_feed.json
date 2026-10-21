@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0.0",
+  "feed_version": "2026.10.1",
+  "generated_at": "2026-10-21T00:00:00Z",
+  "publisher": "GARUD-AI Threat Research Lab",
+  "license": "Internal Research & Authorized Defense",
+  "entries": [
+    {
+      "kind": "domain",
+      "value": "anatsa-telemetry.top",
+      "verdict": "malicious",
+      "confidence": 0.95,
+      "threat_family": "Anatsa",
+      "threat_type": "Banking Trojan C2",
+      "tags": ["banking_trojan", "anatsa", "overlay_attack", "accessibility_abuse"],
+      "first_seen": "2025-06-12T10:00:00Z",
+      "attribution_note": "Domain historically observed receiving stolen banking credentials via Accessibility overlay injection."
+    },
+    {
+      "kind": "domain",
+      "value": "sharkbot-update.com",
+      "verdict": "malicious",
+      "confidence": 0.92,
+      "threat_family": "SharkBot",
+      "threat_type": "Dropper C2",
+      "tags": ["dropper", "sharkbot", "automatic_transfer_system"],
+      "first_seen": "2025-08-01T14:30:00Z",
+      "attribution_note": "Staging server used for secondary payload delivery and simulated tap injection."
+    },
+    {
+      "kind": "domain",
+      "value": "flubot-delivery.net",
+      "verdict": "malicious",
+      "confidence": 0.96,
+      "threat_family": "FluBot",
+      "threat_type": "SMS Stealer C2",
+      "tags": ["flubot", "sms_stealer", "smishing_c2"],
+      "first_seen": "2025-03-15T08:00:00Z",
+      "attribution_note": "C2 endpoint receiving intercepted SMS authorization codes."
+    },
+    {
+      "kind": "domain",
+      "value": "hydra-bank-sync.xyz",
+      "verdict": "malicious",
+      "confidence": 0.89,
+      "threat_family": "Hydra",
+      "threat_type": "Banking Trojan C2",
+      "tags": ["hydra", "otp_bypass", "banking"],
+      "first_seen": "2025-09-10T12:00:00Z",
+      "attribution_note": "Exfiltration endpoint for banking credentials and transaction intercept."
+    },
+    {
+      "kind": "domain",
+      "value": "suspicious-cdn-relay.org",
+      "verdict": "suspicious",
+      "confidence": 0.70,
+      "threat_family": "Generic Android Dropper",
+      "threat_type": "Payload Relay",
+      "tags": ["dynamic_loading", "unregistered_cdn"],
+      "first_seen": "2026-01-20T17:00:00Z",
+      "attribution_note": "Unverified relay hosting encrypted dynamic DEX payloads."
+    },
+    {
+      "kind": "ip",
+      "value": "198.51.100.23",
+      "verdict": "malicious",
+      "confidence": 0.91,
+      "threat_family": "Anatsa",
+      "threat_type": "C2 Server",
+      "tags": ["c2", "port_8443", "anatsa"],
+      "first_seen": "2025-07-04T00:00:00Z",
+      "attribution_note": "Direct IP connection observed receiving harvested credentials."
+    },
+    {
+      "kind": "ip",
+      "value": "203.0.113.88",
+      "verdict": "malicious",
+      "confidence": 0.88,
+      "threat_family": "SharkBot",
+      "threat_type": "C2 Server",
+      "tags": ["c2", "sharkbot"],
+      "first_seen": "2025-08-20T11:00:00Z",
+      "attribution_note": "Command endpoint issuing remote injection commands."
+    },
+    {
+      "kind": "domain",
+      "value": "fdroid.org",
+      "verdict": "clean",
+      "confidence": 0.99,
+      "threat_family": null,
+      "threat_type": "Legitimate Repository",
+      "tags": ["open_source", "app_store"],
+      "first_seen": "2010-01-01T00:00:00Z",
+      "attribution_note": "Official F-Droid open source Android repository."
+    },
+    {
+      "kind": "domain",
+      "value": "github.com",
+      "verdict": "clean",
+      "confidence": 0.99,
+      "threat_family": null,
+      "threat_type": "Code Hosting Service",
+      "tags": ["developer_service"],
+      "first_seen": "2008-01-01T00:00:00Z",
+      "attribution_note": "Legitimate software development platform."
+    },
+    {
+      "kind": "domain",
+      "value": "googleapis.com",
+      "verdict": "clean",
+      "confidence": 0.99,
+      "threat_family": null,
+      "threat_type": "Platform API",
+      "tags": ["google_services"],
+      "first_seen": "2005-01-01T00:00:00Z",
+      "attribution_note": "Standard Google Android services endpoint."
+    }
+  ]
+}

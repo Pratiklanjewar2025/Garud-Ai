@@ -10,6 +10,7 @@ from redis import Redis
 from api.app.auth.routes import router as auth_router
 from api.app.db import connection
 from api.app.digital_twin.routes import router as digital_twin_router
+from api.app.intelligence.routes import router as intelligence_router
 from api.app.errors import Problem, response, validation_error
 from api.app.investigations.routes import router as investigations_router
 from api.app.runtime.routes import router as runtime_router
@@ -21,6 +22,7 @@ app.include_router(auth_router)
 app.include_router(investigations_router)
 app.include_router(runtime_router)
 app.include_router(digital_twin_router)
+app.include_router(intelligence_router)
 
 
 @app.middleware("http")

@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garud-ai.local/contracts/1.0.0/InvestigationReport.json",
+  "title": "InvestigationReport",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "severity": {
+      "enum": [
+        "info",
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ]
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "case_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "run_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "sample_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "report_type": {
+      "enum": [
+        "executive",
+        "technical"
+      ]
+    },
+    "format": {
+      "enum": [
+        "json",
+        "html",
+        "markdown"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "risk_score": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "risk_severity": {
+      "$ref": "#/$defs/severity"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "executive_summary": {
+      "type": "string"
+    },
+    "ai_insights": {
+      "type": "object"
+    },
+    "attack_matrix": {
+      "type": "object"
+    },
+    "ioc_summary": {
+      "type": "object"
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "evidence_manifest": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "created_at": {
+      "$ref": "#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "case_id",
+    "run_id",
+    "sample_id",
+    "report_type",
+    "format",
+    "title",
+    "risk_score",
+    "risk_severity",
+    "summary",
+    "executive_summary",
+    "ai_insights",
+    "attack_matrix",
+    "ioc_summary",
+    "limitations",
+    "evidence_manifest",
+    "created_at"
+  ]
+}

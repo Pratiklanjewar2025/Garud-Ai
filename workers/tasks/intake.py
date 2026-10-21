@@ -66,3 +66,4 @@ from workers.tasks.static import process_static  # noqa: E402 - register on the 
 from workers.tasks.code import process_code  # noqa: E402 - register on the shared Celery app
 from workers.tasks.dynamic import dynamic_watchdog  # noqa: E402 - register on the shared Celery app
 from workers.tasks.explore import process_exploration  # noqa: E402 - register on the shared Celery app
+from workers.tasks.enrich import process_enrichment, process_report_generation  # noqa: E402 - register on the shared Celery app

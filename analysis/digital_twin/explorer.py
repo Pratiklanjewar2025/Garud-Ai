@@ -299,3 +299,4 @@ def synthesize_ui_graph_from_manifest(
         },
         "gaps": gaps,
     }
+

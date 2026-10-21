@@ -62,7 +62,20 @@ The Runtime tab reports `unsupported` when the isolated runner is not configured
 Phase 05 establishes deterministic UI state normalization, model-guided navigation graph synthesis, sensitive value redaction (`[REDACTED]`), security screen guards, and reproducible interaction trace replay.
 
 - Interactive **Digital Twin** tab in the investigation workspace (`State Graph`, `Interaction Replay`, `Accessible View`).
-- Celery task `garud.explore` persists normalized states and action transitions to PostgreSQL (`0007_digital_twin (head)`) and encrypted JSON graph artifacts to MinIO.
+- Celery task `garud.explore` persists normalized states and action transitions to PostgreSQL (`0007_digital_twin`) and encrypted JSON graph artifacts to MinIO.
 - OpenAPI specification: `contracts/openapi-phase05.json`.
 - Automated smoke tests: `python tests/phase05_smoke.py` and `python tests/phase05_ui_smoke.py`.
 - Documentation: [Phase 05 handoff](docs/phase-05-handoff.md) and [Phase 05 verification](docs/phase-05-verification.md).
+
+## Phase 06 AI Reasoning, MITRE ATT&CK Mapping & Automated Reporting
+
+Phase 06 establishes evidence-grounded AI reasoning, curated threat intelligence correlation, adversary technique mapping against the MITRE ATT&CK® Mobile matrix (v14.1), and multi-format forensic reporting.
+
+- Interactive **Threat Intel & ATT&CK** tab: adversary matrix grouped by tactics, technique inspection drawer citing verified findings, and searchable IOC forensics table.
+- Interactive **AI Reports & Risk** tab: deterministic risk score gauge (0–100), AI reasoning summary, hypotheses with citations, containment recommendations, and report downloader.
+- Multi-format forensic report generator supporting Executive and Technical reports in print-ready HTML, Markdown, and JSON.
+- Versioned JSON schemas: `contracts/schemas/MITREAttack.json` and `contracts/schemas/InvestigationReport.json`.
+- Database migration: `db/migrations/versions/0008_intelligence_and_reports.py (head)`.
+- OpenAPI specification: `contracts/openapi-phase06.json`.
+- Automated smoke tests: `python tests/phase06_smoke.py` and `python tests/phase06_ui_smoke.py`.
+- Documentation: [Phase 06 handoff](docs/phase-06-handoff.md) and [Phase 06 verification](docs/phase-06-verification.md).

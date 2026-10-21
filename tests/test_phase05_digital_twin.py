@@ -171,3 +171,4 @@ def test_event_correlation():
     assert "b2" not in correlated["behavior_event_ids"]
     assert "n1" in correlated["network_observation_ids"]
     assert "n2" not in correlated["network_observation_ids"]
+

@@ -203,6 +203,87 @@ export interface EvidencePublic {
   created_at: string;
 }
 
+export interface ThreatFeedEnrichment {
+  verdict: 'clean' | 'suspicious' | 'malicious' | 'unknown';
+  confidence: number;
+  threat_family?: string | null;
+  threat_type?: string | null;
+  tags?: string[];
+  attribution_note?: string;
+  provider: string;
+}
+
+export interface IOCView {
+  id: UUID;
+  case_id: UUID;
+  run_id: UUID;
+  kind: 'domain' | 'url' | 'ip' | 'hash' | 'certificate';
+  canonical_value: string;
+  source_kind: 'static' | 'observed' | 'inferred';
+  verification_status: 'verified' | 'unverified' | 'failed';
+  first_seen: string;
+  evidence_ids?: UUID[];
+  enrichment?: ThreatFeedEnrichment;
+}
+
+export interface MITRETechniqueView {
+  technique_id: string;
+  technique_name: string;
+  tactic: string;
+  confidence: number;
+  supporting_finding_ids: UUID[];
+  evidence_ids: UUID[];
+  analyst_rationale: string;
+}
+
+export interface MITREAttackView {
+  schema_version: '1.0.0';
+  case_id: UUID;
+  run_id: UUID;
+  corpus_version: string;
+  tactics_count: number;
+  techniques_count: number;
+  techniques: MITRETechniqueView[];
+  gaps: string[];
+}
+
+export interface AIHypothesis {
+  hypothesis: string;
+  confidence: number;
+  supporting_finding_ids: string[];
+  threat_family?: string;
+}
+
+export interface AIInsightsView {
+  model_used: string;
+  is_llm_generated: boolean;
+  executive_summary: string;
+  technical_summary: string;
+  hypotheses: AIHypothesis[];
+  mitigation_recommendations: string[];
+}
+
+export interface InvestigationReportView {
+  schema_version: '1.0.0';
+  id: UUID;
+  case_id: UUID;
+  run_id: UUID;
+  sample_id: UUID;
+  report_type: 'executive' | 'technical';
+  format: 'html' | 'markdown' | 'json';
+  title: string;
+  risk_score: number;
+  risk_severity: 'info' | 'low' | 'medium' | 'high' | 'critical';
+  summary: string;
+  executive_summary: string;
+  ai_insights: AIInsightsView;
+  attack_matrix: MITREAttackView;
+  ioc_summary: { total: number; items: IOCView[] };
+  limitations: string[];
+  evidence_manifest: Array<{ name: string; points: number }>;
+  created_at: string;
+}
+
 export interface Envelope<T> { data: T; meta: { trace_id: string } }
 
 export async function apiGet<T>(path: string, token: string): Promise<T> {
@@ -214,5 +295,23 @@ export async function apiGet<T>(path: string, token: string): Promise<T> {
     throw new Error(body.message || `Request failed (${response.status})`);
   }
   const envelope = (await response.json()) as Envelope<T>;
+  return envelope.data;
+}
+
+export async function apiPost<T, R>(path: string, token: string, body?: T): Promise<R> {
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      'X-Request-ID': crypto.randomUUID(),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!response.ok) {
+    const resBody = await response.json().catch(() => ({}));
+    throw new Error(resBody.message || `Request failed (${response.status})`);
+  }
+  const envelope = (await response.json()) as Envelope<R>;
   return envelope.data;
 }

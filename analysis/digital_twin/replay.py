@@ -93,3 +93,4 @@ def build_replay_sequence(
         "deviations": deviations,
         "gaps": ["Live physical replay requires external KVM Android emulator"] if not environment else [],
     }
+

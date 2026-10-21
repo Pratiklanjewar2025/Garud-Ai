@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garud-ai.local/contracts/1.0.0/MITREAttack.json",
+  "title": "MITREAttack",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "uuid_list": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/uuid"
+      },
+      "uniqueItems": true
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "case_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "run_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "corpus_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tactics_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "techniques_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "techniques": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "technique_id": {
+            "type": "string",
+            "pattern": "^T\\d{4}(\\.\\d{3})?$"
+          },
+          "technique_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tactic": {
+            "type": "string",
+            "minLength": 1
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "supporting_finding_ids": {
+            "$ref": "#/$defs/uuid_list"
+          },
+          "evidence_ids": {
+            "$ref": "#/$defs/uuid_list"
+          },
+          "analyst_rationale": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "technique_id",
+          "technique_name",
+          "tactic",
+          "confidence",
+          "supporting_finding_ids",
+          "evidence_ids",
+          "analyst_rationale"
+        ]
+      }
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "case_id",
+    "run_id",
+    "corpus_version",
+    "tactics_count",
+    "techniques_count",
+    "techniques",
+    "gaps"
+  ]
+}

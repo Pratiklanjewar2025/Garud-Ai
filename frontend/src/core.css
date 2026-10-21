@@ -156,3 +156,121 @@
 .step-transition-path{color:#7b9ebd;font-size:12px}
 .accessible-twin-view{display:flex;flex-direction:column;gap:12px}
 @media(max-width:900px){.twin-workspace-grid{grid-template-columns:1fr}.twin-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Phase 06 · Cyber Threat Intelligence, ATT&CK Matrix & AI Reports */
+.threat-intel-panel,.ai-report-panel{display:grid;gap:18px}
+.attack-tactics-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;align-items:start}
+.tactic-column{background:#091728;border:1px solid #1e3b5e;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.tactic-header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1a3454;padding-bottom:10px}
+.tactic-header h4{margin:0;font-size:14px;color:#cde7ff;text-transform:uppercase;letter-spacing:.05em}
+.count-pill{font-size:11px;font-weight:700;background:#183656;color:#8dc4f5;border-radius:99px;padding:2px 8px}
+.tactic-cards{display:flex;flex-direction:column;gap:10px}
+.technique-card{background:#0d223d;border:1px solid #284e7a;border-radius:9px;padding:12px 14px;cursor:pointer;transition:all .15s ease;display:flex;flex-direction:column;gap:6px}
+.technique-card:hover{background:#132d4e;border-color:#3f77b5;transform:translateY(-1px)}
+.technique-card.selected{border-color:#22d3ee;background:#123258;box-shadow:0 0 10px rgba(34,211,238,0.2)}
+.tech-badge-row{display:flex;justify-content:space-between;align-items:center}
+.tech-id{font-size:11px;font-weight:700;color:#22d3ee;background:#091b30;padding:2px 6px;border-radius:4px;border:1px solid #1e456e}
+.confidence-pill{font-size:11px;font-weight:700;color:#93c5fd;background:#1a365d;padding:2px 6px;border-radius:4px}
+.tech-title{font-size:13px;font-weight:700;color:#e8f2fe;line-height:1.4}
+.tech-rationale{font-size:11px;color:#94b0d0;line-height:1.5;margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tech-findings-count{font-size:10px;font-weight:700;color:#67e8f9;text-transform:uppercase;letter-spacing:.05em}
+.technique-detail-drawer{background:#0b1d33;border:1px solid #2b5585;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:14px;margin-top:14px}
+.drawer-header{display:flex;justify-content:space-between;align-items:flex-start}
+.drawer-header h3{margin:6px 0 0;font-size:16px;color:#f0f6ff}
+.badge-tactic{font-size:11px;font-weight:700;text-transform:uppercase;background:#173e6b;color:#93c5fd;padding:2px 8px;border-radius:4px}
+.close-btn{background:transparent;border:0;color:#8fa7c4;font-size:18px;cursor:pointer;padding:4px 8px}
+.close-btn:hover{color:#fff}
+.drawer-body{display:flex;flex-direction:column;gap:14px}
+.drawer-field label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#83a2c4;margin-bottom:4px}
+.drawer-field p{margin:0;font-size:13px;color:#d7e8fa;line-height:1.6}
+.supporting-ids-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.chip-link{background:#112f52;border:1px solid #27578c;color:#9fd2ff;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;font-family:monospace}
+.chip-link:hover{background:#194475;border-color:#3f80c7}
+.evidence-chip{background:#0e363b;border-color:#1c6970;color:#7ee4d8}
+
+/* IOC Forensics Table */
+.iocs-view{display:flex;flex-direction:column;gap:14px}
+.iocs-controls{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.filter-group{display:flex;gap:6px;flex-wrap:wrap}
+.filter-group button{background:#10253f;border:1px solid #23476e;color:#a9c5e3;border-radius:7px;padding:6px 12px;font-size:12px;cursor:pointer}
+.filter-group button.active{background:#1d4ed8;border-color:#3b82f6;color:#fff}
+.search-input{background:#0a1728;border:1px solid #224368;border-radius:7px;padding:7px 12px;color:#e1effc;font-size:12px;min-width:240px}
+.garud-table{width:100%;border-collapse:collapse;font-size:12px;background:#091728;border-radius:10px;overflow:hidden;border:1px solid #1c395a}
+.garud-table th{background:#0e223a;color:#88a9cf;padding:12px 14px;text-align:left;font-weight:700;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid #22456e}
+.garud-table td{padding:12px 14px;border-bottom:1px solid #172d47;color:#d1e3f6;vertical-align:top}
+.garud-table tr:hover td{background:#0e2440}
+.badge-kind{font-size:10px;font-weight:700;text-transform:uppercase;padding:2px 6px;border-radius:4px;background:#183659;color:#9bc7f2}
+.ioc-value{font-size:12px;color:#e2efff;font-family:monospace;word-break:break-all}
+.source-badge{font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px}
+.source-badge.observed{background:#0f4039;color:#7bf5ce;border:1px solid #1a6d61}
+.source-badge.static{background:#23354b;color:#a8c2de;border:1px solid #364f6e}
+.badge-malicious{background:#541620;color:#ff9fa9;font-weight:700;font-size:10px;padding:2px 7px;border-radius:4px;border:1px solid #8e2b39}
+.badge-suspicious{background:#4d3012;color:#ffd899;font-weight:700;font-size:10px;padding:2px 7px;border-radius:4px;border:1px solid #855320}
+.badge-clean{background:#11382e;color:#88f0cf;font-weight:700;font-size:10px;padding:2px 7px;border-radius:4px;border:1px solid #206352}
+.badge-unknown{background:#1f2b3b;color:#92a6be;font-weight:700;font-size:10px;padding:2px 7px;border-radius:4px;border:1px solid #32445c}
+.ioc-note{font-size:11px;color:#8ca6c3;margin-top:4px;line-height:1.4}
+.empty-cell{text-align:center;padding:24px;color:#7692b3}
+
+/* Risk Score & AI Reports */
+.risk-banner{display:flex;justify-content:space-between;align-items:center;gap:24px;border:1px solid #254d78;border-radius:14px;background:linear-gradient(135deg,#0c233f,#081729);padding:24px;flex-wrap:wrap}
+.risk-score-gauge{display:flex;align-items:center;gap:20px}
+.score-circle{width:88px;height:88px;border-radius:50%;border:4px solid #22d3ee;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#091b30}
+.score-num{font-size:28px;font-weight:800;line-height:1}
+.score-max{font-size:11px;color:#7d9dbf}
+.score-meta{display:flex;flex-direction:column;gap:4px}
+.score-meta h3{margin:4px 0 0;font-size:17px;color:#eef6ff}
+.score-meta p{margin:0;font-size:12px;color:#9fbcdb;max-width:440px;line-height:1.5}
+.risk-badge{display:inline-block;font-size:11px;font-weight:800;text-transform:uppercase;padding:3px 9px;border-radius:5px;align-self:flex-start}
+.risk-badge.critical{background:#651724;color:#ff99a5;border:1px solid #99283a}
+.risk-badge.high{background:#583110;color:#ffc58a;border:1px solid #94531d}
+.risk-badge.medium{background:#4b4011;color:#ffea85;border:1px solid #836f1e}
+.risk-badge.low,.risk-badge.info{background:#103b47;color:#85ebff;border:1px solid #1f6477}
+.report-action-box{display:flex;flex-direction:column;gap:10px}
+.select-row{display:flex;gap:10px}
+.select-row label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#89a8cb}
+.select-row select{background:#0c1e34;border:1px solid #274c76;color:#e1effc;border-radius:6px;padding:6px 10px;font-size:12px}
+
+/* AI Insights Card */
+.insights-card{border:1px solid #234873;background:#091b30;border-radius:12px;padding:22px;display:flex;flex-direction:column;gap:18px}
+.insights-header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1c3a5e;padding-bottom:14px;flex-wrap:wrap;gap:10px}
+.insights-header h3{margin:4px 0 0;font-size:16px;color:#eef5ff}
+.model-tag{display:flex;align-items:center;gap:8px;font-size:12px;color:#a2c2e4}
+.engine-status-dot{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 6px #22c55e}
+.engine-kind-pill{font-size:10px;font-weight:700;background:#17375a;color:#9cd4ff;padding:2px 7px;border-radius:4px;border:1px solid #2a5a8f}
+.insights-content{display:flex;flex-direction:column;gap:18px}
+.summary-block h4,.hypotheses-block h4,.mitigations-block h4{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#7ea3c9}
+.summary-block p{margin:0;font-size:13px;color:#d3e5f7;line-height:1.6}
+.hypotheses-list{display:flex;flex-direction:column;gap:10px}
+.hypothesis-item{background:#0e2440;border:1px solid #254a75;border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.hypo-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.hypo-top strong{font-size:13px;color:#f0f6ff}
+.threat-family-tag{font-size:11px;color:#fb923c}
+.citations-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:#85a5c7}
+.mitigation-list{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13px;color:#cce2f7;line-height:1.5}
+.limitations-banner{border-left:3px solid #fb923c;background:#1e1814;border-radius:8px;padding:14px 18px;color:#f3d7be;font-size:12px}
+.limitations-banner h4{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#ffbe8a}
+.limitations-banner ul{margin:0;padding-left:18px;line-height:1.6}
+
+/* Generated Reports Grid */
+.reports-section{display:flex;flex-direction:column;gap:14px;margin-top:10px}
+.reports-section-header h3{margin:0;font-size:15px;color:#e8f2fe}
+.reports-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.report-card{border:1px solid #234873;background:#09192d;border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.report-card-header{display:flex;justify-content:space-between;align-items:center}
+.format-badge{font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;margin-right:6px}
+.format-badge.html{background:#164e63;color:#67e8f9}
+.format-badge.markdown{background:#1e3a5f;color:#93c5fd}
+.format-badge.json{background:#3b2a59;color:#d8b4fe}
+.report-type-badge{font-size:10px;font-weight:700;background:#1e293b;color:#cbd5e1;padding:2px 6px;border-radius:4px}
+.report-score{font-size:12px;font-weight:700}
+.report-title{margin:0;font-size:14px;color:#eef5ff;line-height:1.4}
+.report-snippet{margin:0;font-size:12px;color:#8faecf;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.report-card-footer{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #193452;padding-top:10px;margin-top:4px}
+.report-time{font-size:11px;color:#718ea8}
+.report-download-group{display:flex;gap:6px}
+.download-btn{background:#133355;border:1px solid #27578a;color:#cde4fb;border-radius:5px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer}
+.download-btn:hover{background:#1d4b7c}
+.download-btn.html{border-color:#1c697e;color:#76e4f7}
+.download-btn.md{border-color:#3369a3;color:#a5ccfa}
+.download-btn.json{border-color:#5c3e8e;color:#ddaaff}
+
