@@ -15,6 +15,7 @@ RUN chmod +x /opt/jadx/bin/jadx /opt/jadx/bin/jadx-gui
 COPY api /app/api
 COPY workers /app/workers
 COPY analysis /app/analysis
+COPY sandbox /app/sandbox
 COPY contracts /app/contracts
 COPY db /app/db
 USER 10001

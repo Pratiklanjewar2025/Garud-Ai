@@ -1,6 +1,6 @@
 # GARUD-AI
 
-Phase 03 adds bounded code decompilation, deterministic sensitive API and evasion rules, ELF inspection, software inventory and selective vetted OSV matching to the authenticated intake and structural scanner. Runtime behavior and malware verdicts remain later phases. The approved roadmap lives in [GARUD-AI-IMPLEMENTATION-PLAN/README.md](GARUD-AI-IMPLEMENTATION-PLAN/README.md).
+Phases 01–03 provide authenticated APK intake, structural and code analysis. Phase 04 adds an isolated Android runner protocol, runtime evidence storage and investigation UI. The runner is disabled until a separate Linux/KVM host and restricted network pass verification; this Windows/WSL workspace has no `/dev/kvm`. Runtime behavior has **not** been observed here. The approved roadmap lives in [GARUD-AI-IMPLEMENTATION-PLAN/README.md](GARUD-AI-IMPLEMENTATION-PLAN/README.md).
 
 ## Phase 01–03 core
 
@@ -31,6 +31,7 @@ Open `http://localhost:4173`. Sign in, upload an authorized APK, and follow inta
 - `contracts/openapi-phase01.json`: generated and validated real API routes; `contracts/openapi.yaml` retains the Phase 00 preview contract.
 - `contracts/openapi-phase02.json`: generated and validated static analysis routes; earlier contract snapshots remain available.
 - `contracts/openapi-phase03.json`: generated and validated code analysis routes; earlier snapshots remain available.
+- `contracts/openapi-phase04.json`: generated and validated isolated-runner and timeline routes.
 - `contracts/openapi.yaml`: mock read interface and Phase 1 endpoint contracts.
 - `api/mock_app.py`: read-only FastAPI fixture server with an environment-supplied preview token.
 - `frontend/`: typed React investigation preview backed by the mock API.
@@ -51,3 +52,7 @@ npm run build
 The Phase 00 mock remains available with `docker compose --env-file .env -f infra/compose.yaml --profile preview up -d --build`. Open `http://localhost:4174`, enter `MOCK_BEARER_TOKEN`, and load the synthetic case. The preview is separate from real case data.
 
 Do not use the mock token as a real investigator credential. Do not submit real APKs to the preview.
+
+## Phase 04 status and setup
+
+The Runtime tab reports `unsupported` when the isolated runner is not configured and never invents observations. `python tests/phase04_smoke.py` verifies that fallback and owner isolation; `python tests/phase04_ui_smoke.py` checks the browser layout. The external signed RPC test and its limitations are recorded in [Phase 04 verification](docs/phase-04-verification.md). Real Android execution requires the separate host, KVM, network namespace, sinkhole, mTLS gateway and operator checks in [Phase 04 setup](docs/phase-04-setup.md). Leave `RUNNER_ENABLED=false` until those steps are complete.

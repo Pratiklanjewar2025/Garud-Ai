@@ -10,4 +10,6 @@ frontend/dist/
 *.aab
 *.apks
 *.log
+infra/runner-tls/
+sandbox/runner/private/
 db/migration-preview.sql

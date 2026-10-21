@@ -98,7 +98,7 @@ with connection() as conn:
 
 def main():
     check(request("GET", "/ready")[0] == 200, "core readiness")
-    check(db_scalar("SELECT version_num FROM alembic_version") == "0005_code_analysis", "database migration at head")
+    check(db_scalar("SELECT version_num FROM alembic_version") == "0006_runtime", "database migration at head")
     check(db_scalar("SELECT count(*) FROM pg_extension WHERE extname='vector'") == "1", "pgvector extension active")
     first, second = account(), account()
     a, b = first["access_token"], second["access_token"]

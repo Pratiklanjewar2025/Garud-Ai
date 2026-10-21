@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0.0",
+  "profile_id": "android-isolated-v1",
+  "android_api": 35,
+  "abi": "x86_64",
+  "max_runtime_seconds": 600,
+  "max_artifact_bytes": 12582912,
+  "network_mode": "sinkhole",
+  "allowlisted_destinations": [],
+  "synthetic_identity": {
+    "contacts": [{"name": "Test Contact", "number": "+15550100001"}],
+    "sms": [{"from": "+15550100002", "body": "Synthetic test message"}],
+    "accounts": [{"name": "test-user@invalid.example", "type": "garud.test"}]
+  },
+  "required_telemetry": ["install", "launch", "logcat", "process", "screenshot", "network"],
+  "optional_telemetry": ["files", "sensitive_api_trace", "http_metadata"]
+}

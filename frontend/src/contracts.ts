@@ -71,6 +71,10 @@ export interface LibraryCandidate { id: UUID; name: string; purl: string | null;
 export interface NativeLibrary { path: string; sha256: string; bytes: number; machine: string; bits: number; suspicious_imports: string[] }
 export interface LibraryView extends StaticView<LibraryCandidate[]> { native_libraries: NativeLibrary[]; vulnerabilities: Array<{ library: string; purl: string; version: string; vuln_id: string; source_url: string }>; vulnerability_status: string }
 
+export interface RuntimeEvent { id: UUID; event_type: string; timestamp: string; source: string; observation_kind: 'observed'; payload: Record<string, unknown>; evidence_ids: UUID[] }
+export interface NetworkObservation { id: UUID; timestamp: string; protocol: string; destination_ip: string | null; destination_port: number | null; dns_name: string | null; http_metadata: Record<string, string>; evidence_ids: UUID[] }
+export interface RuntimeView { status: StaticView<unknown>['status'] | 'leased'; reason: string | null; runner_available: boolean; coverage: Record<string, 'observed' | 'unavailable' | 'unknown'>; gaps: string[]; install_status: string; launch_status: string; events: RuntimeEvent[]; network: NetworkObservation[] }
+
 export interface EvidencePublic {
   schema_version: '1.0.0';
   id: UUID;

@@ -64,3 +64,4 @@ def process_intake(self, run_id: str):
 
 from workers.tasks.static import process_static  # noqa: E402 - register on the shared Celery app
 from workers.tasks.code import process_code  # noqa: E402 - register on the shared Celery app
+from workers.tasks.dynamic import dynamic_watchdog  # noqa: E402 - register on the shared Celery app

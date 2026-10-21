@@ -40,7 +40,7 @@ def test_fixture_schema(name, file, collection):
 
 
 def test_all_schema_documents_are_valid():
-    assert len(list(SCHEMAS.glob("*.json"))) == 12
+    assert len(list(SCHEMAS.glob("*.json"))) == 14
     for path in SCHEMAS.glob("*.json"):
         jsonschema.Draft202012Validator.check_schema(load(path))
 
@@ -97,3 +97,12 @@ def test_phase03_openapi_snapshot():
     OpenAPIV31SpecValidator(spec).validate()
     for route in ("code", "evasion", "libraries", "static-findings"):
         assert f"/api/v1/investigations/{{investigation_id}}/{route}" in spec["paths"]
+
+
+def test_phase04_openapi_snapshot():
+    spec = load(ROOT / "contracts/openapi-phase04.json")
+    OpenAPIV31SpecValidator(spec).validate()
+    for route in ("lease", "{job_id}/heartbeat", "{job_id}/artifacts"):
+        assert f"/api/v1/internal/runner/{route}" in spec["paths"]
+    assert "/api/v1/investigations/{investigation_id}/timeline" in spec["paths"]
+    assert "/api/v1/investigations/{investigation_id}/dynamic" in spec["paths"]

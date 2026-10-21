@@ -121,6 +121,9 @@ services:
       MINIO_BUCKET: garud-quarantine
       MAX_APK_BYTES: ${MAX_APK_BYTES:-26214400}
       OSV_SNAPSHOT_PATH: ${OSV_SNAPSHOT_PATH:-/app/analysis/static/osv-snapshot.json}
+      RUNNER_ENABLED: ${RUNNER_ENABLED:-false}
+      RUNNER_SHARED_KEY: ${RUNNER_SHARED_KEY:-}
+      RUNNER_LEASE_KEY: ${RUNNER_LEASE_KEY:-}
     command: [uvicorn, api.app.main:app, --host, 0.0.0.0, --port, "8000"]
     read_only: true
     tmpfs: [/tmp]

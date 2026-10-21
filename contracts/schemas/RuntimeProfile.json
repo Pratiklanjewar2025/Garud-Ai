@@ -1,0 +1,20 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://garud-ai.local/contracts/1.0.0/RuntimeProfile.json",
+  "title":"RuntimeProfile","type":"object","additionalProperties":false,
+  "properties":{
+    "schema_version":{"const":"1.0.0"},
+    "sample_id":{"type":"string","format":"uuid"},
+    "analysis_run_id":{"type":"string","format":"uuid"},
+    "case_id":{"type":"string","format":"uuid"},
+    "status":{"enum":["completed","partial","failed","unsupported"]},
+    "reason":{"type":["string","null"]},
+    "environment":{"type":"object"},
+    "coverage":{"type":"object","additionalProperties":{"enum":["observed","unavailable","unknown"]}},
+    "install_status":{"enum":["succeeded","failed","not_run","unknown"]},
+    "launch_status":{"enum":["succeeded","failed","not_run","unknown"]},
+    "gaps":{"type":"array","items":{"type":"string"}},
+    "tool_versions":{"type":"object","additionalProperties":{"type":"string"}}
+  },
+  "required":["schema_version","sample_id","analysis_run_id","case_id","status","reason","environment","coverage","install_status","launch_status","gaps","tool_versions"]
+}
