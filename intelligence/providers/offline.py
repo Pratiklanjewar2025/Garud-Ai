@@ -62,3 +62,4 @@ def lookup_offline_indicator(kind: str, canonical_value: str) -> Dict[str, Any]:
         "provider": "garud_offline_feed",
         "feed_version": feed.get("feed_version", "unknown"),
     }
+

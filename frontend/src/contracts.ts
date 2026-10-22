@@ -247,6 +247,33 @@ export interface MITREAttackView {
   gaps: string[];
 }
 
+export interface MITRECorpusTactic {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export interface MITRECorpusTechnique {
+  technique_id: string;
+  technique_name: string;
+  tactic: string;
+  tactic_id?: string;
+  keywords: string[];
+  min_confidence: number;
+  rationale_template: string;
+}
+
+export interface MITRECorpusView {
+  schema_version: string;
+  corpus_version: string;
+  generated_at?: string;
+  publisher: string;
+  total_tactics: number;
+  total_techniques: number;
+  tactics: MITRECorpusTactic[];
+  techniques: MITRECorpusTechnique[];
+}
+
 export interface AIHypothesis {
   hypothesis: string;
   confidence: number;
@@ -282,6 +309,102 @@ export interface InvestigationReportView {
   limitations: string[];
   evidence_manifest: Array<{ name: string; points: number }>;
   created_at: string;
+}
+
+export interface DNAProfileView {
+  schema_version: '1.0.0';
+  id: UUID;
+  case_id: UUID;
+  run_id: UUID;
+  sample_id: UUID;
+  sample_sha256: string;
+  profile_version: string;
+  dimensions: number;
+  feature_vector: number[];
+  feature_map: {
+    package_name?: string;
+    version_name?: string;
+    declared_permissions?: string[];
+    sensitive_permissions?: string[];
+    code_rules?: string[];
+    native_architectures?: string[];
+    suspicious_native_imports?: string[];
+    certificates?: Array<{ fingerprint_sha256?: string; subject?: string; issuer?: string }>;
+    mitre_tactics?: string[];
+    mitre_techniques?: string[];
+    ioc_summary?: {
+      malicious_domains?: number;
+      suspicious_domains?: number;
+      malicious_ips?: number;
+      threat_families?: string[];
+    };
+    digital_twin_guards?: string[];
+    summary_tags?: string[];
+  };
+  availability_mask: {
+    permissions: boolean;
+    code_rules: boolean;
+    native_libraries: boolean;
+    signing_certificates: boolean;
+    resources: boolean;
+    threat_intel_iocs: boolean;
+    mitre_attack: boolean;
+    digital_twin: boolean;
+    runtime_telemetry: boolean;
+  };
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SimilarSampleItem {
+  sample_id: UUID;
+  case_id: UUID;
+  run_id: UUID;
+  sample_sha256: string;
+  package_name: string;
+  similarity_score: number;
+  similarity_percentage: number;
+  relationship_type: 'EXACT_MATCH' | 'LIKELY_VARIANT' | 'RELATED_CAPABILITY' | 'DISTANT_OR_UNRELATED';
+  is_exact_match: boolean;
+  feature_contributions: {
+    permissions: number;
+    code_capabilities: number;
+    certificate_lineage: number;
+    native_binaries: number;
+    threat_and_mitre: number;
+  };
+  shared_features: string[];
+  differing_features: string[];
+  historical_verdict: string;
+  threat_family?: string | null;
+  similarity_verdict_note: string;
+}
+
+export interface SimilarSampleView {
+  schema_version: '1.0.0';
+  target_case_id: UUID;
+  target_run_id: UUID;
+  target_sample_sha256: string;
+  total_candidates_searched: number;
+  similar_samples: SimilarSampleItem[];
+  generated_at: string;
+}
+
+export interface FindingReviewView {
+  schema_version: '1.0.0';
+  id: UUID;
+  finding_id: UUID;
+  case_id: UUID;
+  sample_id: UUID;
+  analyst_id: UUID;
+  analyst_email?: string;
+  verdict: 'confirmed' | 'false_positive' | 'suspicious' | 'under_review';
+  is_false_positive: boolean;
+  hypothesis?: string | null;
+  notes: string;
+  revision: number;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Envelope<T> { data: T; meta: { trace_id: string } }

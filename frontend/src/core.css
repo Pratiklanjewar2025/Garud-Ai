@@ -274,3 +274,113 @@
 .download-btn.md{border-color:#3369a3;color:#a5ccfa}
 .download-btn.json{border-color:#5c3e8e;color:#ddaaff}
 
+/* MITRE Full Corpus Browser */
+.corpus-browser-view{display:flex;flex-direction:column;gap:18px}
+.corpus-stats-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.corpus-stat-card{border:1px solid #1e3d62;background:#091b30;border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:4px}
+.corpus-stat-card.highlight-observed{border-color:#0284c7;background:linear-gradient(135deg,#0c2a4a,#081c33)}
+.stat-label{font-size:11px;font-weight:700;text-transform:uppercase;color:#799ec4;letter-spacing:.05em}
+.stat-val{font-size:20px;font-weight:800;color:#f0f6ff}
+.corpus-stat-card small{font-size:11px;color:#8ba8c8;line-height:1.4}
+.corpus-filter-bar{display:flex;gap:12px;flex-wrap:wrap}
+.corpus-search-input{flex:1;min-width:260px;background:#0a1a2e;border:1px solid #20456d;border-radius:8px;padding:10px 14px;color:#e6f1fc;font-size:13px}
+.corpus-search-input:focus{outline:none;border-color:#38bdf8}
+.corpus-tactic-select{background:#0a1a2e;border:1px solid #20456d;border-radius:8px;padding:10px 14px;color:#e6f1fc;font-size:13px}
+.corpus-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.corpus-card{border:1px solid #1a385b;background:#091728;border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px;cursor:pointer;transition:border-color .2s,background .2s}
+.corpus-card:hover{border-color:#3882c7;background:#0e2440}
+.corpus-card.is-mapped{border-color:#0284c7;background:#0a223c}
+.corpus-card.selected{border-color:#38bdf8;box-shadow:0 0 10px rgba(56,189,248,0.2)}
+.corpus-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.corpus-id-tactic{display:flex;align-items:center;gap:8px}
+.badge-tactic-small{font-size:10px;font-weight:700;color:#93c5fd;background:#152f52;padding:2px 6px;border-radius:4px}
+.badge-observed{font-size:10px;font-weight:800;background:#0f493b;color:#6ee7b7;padding:2px 7px;border-radius:4px;border:1px solid #1a725d;white-space:nowrap}
+.badge-unobserved{font-size:10px;font-weight:700;background:#1a2736;color:#8ca0b8;padding:2px 6px;border-radius:4px;white-space:nowrap}
+.corpus-tech-name{font-size:14px;font-weight:700;color:#eef5ff;line-height:1.3}
+.corpus-tech-rationale{margin:0;font-size:12px;color:#8faecf;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.corpus-keywords-row{display:flex;flex-direction:column;gap:6px;border-top:1px solid #142a44;padding-top:8px;margin-top:auto}
+.keywords-label{font-size:10px;font-weight:700;text-transform:uppercase;color:#6787a8}
+.keyword-chips{display:flex;flex-wrap:wrap;gap:4px}
+.keyword-chip{font-size:10px;font-family:monospace;background:#132d4b;color:#a5ccf5;padding:2px 6px;border-radius:4px}
+.keyword-chip.large{font-size:11px;padding:4px 8px}
+.keyword-chip-more{font-size:10px;color:#6a8ea8;padding:2px 4px}
+.keyword-chips-full{display:flex;flex-wrap:wrap;gap:6px}
+.sample-status-box{border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.sample-status-box.mapped{border:1px solid #1a725d;background:#0a2922;color:#a7f3d0}
+.sample-status-box.mapped strong{color:#6ee7b7}
+.sample-status-box.mapped p{margin:0;font-size:12px;color:#d1fae5;line-height:1.5}
+.sample-status-box.unobserved{border:1px solid #233c59;background:#0c1d30;color:#94a3b8}
+.sample-status-box.unobserved strong{color:#cbd5e1}
+.sample-status-box.unobserved p{margin:0;font-size:12px;color:#94a3b8;line-height:1.5}
+
+/* Phase 07: Malware DNA & Threat Memory */
+.dna-panel{display:grid;gap:18px}
+.dna-fingerprint-view{display:flex;flex-direction:column;gap:18px}
+.vector-card{border:1px solid #1e3d62;background:#091b30;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.vector-card-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.vector-card-header h3{margin:0;font-size:16px;color:#eef5ff}
+.vector-cells-grid{display:grid;grid-template-columns:repeat(16,minmax(28px,1fr));gap:4px;overflow-x:auto}
+.vector-cell{padding:5px 2px;text-align:center;border-radius:4px;border:1px solid #163659;display:flex;flex-direction:column;gap:2px}
+.dim-num{font-size:8px;color:#799ec4}
+.dim-val{font-size:9px;font-weight:700;color:#e1effc}
+.availability-card{border:1px solid #1e3d62;background:#091b30;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.availability-card h3{margin:0;font-size:16px;color:#eef5ff}
+.section-desc{margin:0;font-size:12px;color:#8faecf;line-height:1.5}
+.mask-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.mask-item{border:1px solid #173352;background:#0b1e33;border-radius:8px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center}
+.mask-key{font-size:11px;font-weight:700;color:#cce2f7}
+.mask-badge{font-size:10px;font-weight:800;padding:2px 7px;border-radius:4px}
+.mask-badge.badge-active{background:#0f493b;color:#6ee7b7;border:1px solid #1a725d}
+.mask-badge.badge-inactive{background:#3b2814;color:#fcd34d;border:1px solid #855320}
+.feature-map-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.feature-section-card{border:1px solid #19385b;background:#091728;border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.feature-section-card h4{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#799ec4}
+.feature-tags-list{display:flex;flex-wrap:wrap;gap:6px}
+.feature-tag{font-size:11px;padding:3px 8px;border-radius:4px}
+.feature-tag.perm{background:#163659;color:#93c5fd}
+.feature-tag.code{background:#38244f;color:#e9d5ff}
+.feature-tag.mitre{background:#123e3e;color:#5eead4}
+.feature-tag.shared{background:#114232;color:#6ee7b7;border:1px solid #16654b}
+.feature-tag.diff{background:#3d2319;color:#fca5a5;border:1px solid #7f2b1d}
+.feature-kv-list{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#cbd5e1}
+.dna-similar-view{display:flex;flex-direction:column;gap:16px}
+.result-counter{font-size:12px;color:#7e9ebf;align-self:center}
+.candidates-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+.candidate-card{border:1px solid #1d3d63;background:#09182b;border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:12px;cursor:pointer;transition:border-color .2s,background .2s}
+.candidate-card:hover{border-color:#38bdf8;background:#0d233d}
+.candidate-card.selected{border-color:#38bdf8;box-shadow:0 0 10px rgba(56,189,248,0.2)}
+.candidate-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.candidate-pkg{margin:4px 0 2px;font-size:14px;color:#f0f6ff}
+.candidate-hash{font-size:11px;color:#85a5c7}
+.sim-gauge{display:flex;flex-direction:column;align-items:center}
+.sim-num{font-size:22px;font-weight:800;color:#38bdf8}
+.sim-label{font-size:10px;text-transform:uppercase;color:#7393b4}
+.rel-badge{font-size:10px;font-weight:800;padding:2px 7px;border-radius:4px;display:inline-block}
+.rel-exact{background:#0f493b;color:#6ee7b7;border:1px solid #1a725d}
+.rel-variant{background:#4a2800;color:#fed7aa;border:1px solid #9a3412}
+.rel-related{background:#17375a;color:#93c5fd;border:1px solid #2563eb}
+.rel-distant{background:#1f2937;color:#9ca3af;border:1px solid #374151}
+.contributions-strip{display:flex;flex-direction:column;gap:6px;background:#061221;padding:10px 12px;border-radius:6px}
+.contrib-item{display:grid;grid-template-columns:90px 1fr 35px;align-items:center;gap:8px;font-size:11px;color:#93b1d1}
+.contrib-bar-wrap{background:#0c1a2d;height:6px;border-radius:3px;overflow:hidden}
+.contrib-bar{background:linear-gradient(90deg,#0284c7,#38bdf8);height:100%;border-radius:3px}
+.shared-count-row{display:flex;gap:10px;font-size:11px;color:#7b9ab8;flex-wrap:wrap}
+.family-pill{font-size:10px;font-weight:700;color:#fed7aa;background:#451a03;padding:2px 6px;border-radius:4px}
+.verdict-note-box{border-left:3px solid #38bdf8;background:#0a1b2e;padding:10px 14px;font-size:12px;color:#cbe4fd;line-height:1.5}
+.historical-verdict-pill{font-size:12px;color:#e1effc}
+.review-card{border:1px solid #1e3d62;background:#091b30;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.review-card-header h3{margin:0 0 4px;font-size:16px;color:#eef5ff}
+.review-card-header p{margin:0;font-size:12px;color:#8faecf}
+.review-form{display:flex;flex-direction:column;gap:12px}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.review-form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#93b1d1}
+.review-form select,.review-form input,.review-form textarea{background:#0a1a2e;border:1px solid #20456d;border-radius:6px;padding:8px 12px;color:#e6f1fc;font-size:12px}
+.review-form textarea{resize:vertical}
+.verdict-pill{font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px}
+.verdict-pill.confirmed{background:#541620;color:#ff9fa9}
+.verdict-pill.false_positive{background:#11382e;color:#88f0cf}
+.verdict-pill.suspicious{background:#4d3012;color:#ffd899}
+.verdict-pill.under_review{background:#1f2b3b;color:#92a6be}
+
+
+

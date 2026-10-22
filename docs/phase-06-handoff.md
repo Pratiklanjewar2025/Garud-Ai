@@ -89,3 +89,4 @@ Phase 06 establishes GARUD-AI's evidence-grounded AI reasoning engine, threat in
 - [x] Full regression suite: Phases 01, 02, 03, 04, 05 all passing without regressions.
 - [x] Zero fabricated findings or hallucinated risk scores.
 - [x] Missing runtime coverage clearly documented as unobserved.
+

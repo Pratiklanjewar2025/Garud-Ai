@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garud-ai.local/contracts/1.0.0/FindingReview.json",
+  "title": "FindingReview",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "finding_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "case_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "sample_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "analyst_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "verdict": {
+      "enum": [
+        "confirmed",
+        "false_positive",
+        "suspicious",
+        "under_review"
+      ]
+    },
+    "is_false_positive": {
+      "type": "boolean"
+    },
+    "hypothesis": {
+      "type": ["string", "null"]
+    },
+    "notes": {
+      "type": "string",
+      "minLength": 1
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "created_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "updated_at": {
+      "$ref": "#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "finding_id",
+    "case_id",
+    "sample_id",
+    "analyst_id",
+    "verdict",
+    "is_false_positive",
+    "notes",
+    "revision",
+    "created_at",
+    "updated_at"
+  ]
+}
+

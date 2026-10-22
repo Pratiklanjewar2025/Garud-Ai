@@ -135,3 +135,4 @@ def generate_ai_insights(
         risk_severity=risk_severity,
         limitations=limitations,
     )
+

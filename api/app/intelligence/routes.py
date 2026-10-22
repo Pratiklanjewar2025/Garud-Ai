@@ -18,7 +18,11 @@ from api.app.db import audit, event, get_db, utcnow
 from api.app.errors import Problem
 from api.app.investigations.routes import envelope, owned_investigation
 from api.app.storage.objects import upload_artifact
-from intelligence.attack_mapping import map_findings_to_attack
+from intelligence.attack_mapping import (
+    load_attack_corpus,
+    map_findings_to_attack,
+    search_attack_corpus,
+)
 from intelligence.iocs import extract_iocs_from_evidence
 from intelligence.providers.offline import lookup_offline_indicator
 from workers.tasks.enrich import process_enrichment, process_report_generation
@@ -171,6 +175,26 @@ def get_mitre_attack(
     )
 
     return envelope(request, attack)
+
+
+@router.get("/mitre/corpus")
+def get_mitre_corpus(
+    request: Request,
+    query: Optional[str] = Query(None, description="Search term across ID, name, keywords, or rationale"),
+    tactic: Optional[str] = Query(None, description="Filter by tactic name or tactic ID"),
+    user=Depends(current_user),
+):
+    """Retrieve the authoritative MITRE ATT&CK Mobile matrix v14.1 corpus with optional filtering."""
+    corpus = load_attack_corpus()
+    if not query and not tactic:
+        return envelope(request, corpus)
+
+    filtered_techniques = search_attack_corpus(query=query, tactic=tactic)
+    filtered = dict(corpus)
+    filtered["techniques"] = filtered_techniques
+    filtered["total_techniques"] = len(filtered_techniques)
+    return envelope(request, filtered)
+
 
 
 @router.post("/investigations/{investigation_id}/enrich", status_code=202)

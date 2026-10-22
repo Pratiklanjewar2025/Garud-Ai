@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garud-ai.local/contracts/1.0.0/SimilarSample.json",
+  "title": "SimilarSample",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "target_case_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "target_run_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "target_sample_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "total_candidates_searched": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "similar_samples": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sample_id": { "$ref": "#/$defs/uuid" },
+          "case_id": { "$ref": "#/$defs/uuid" },
+          "run_id": { "$ref": "#/$defs/uuid" },
+          "sample_sha256": { "$ref": "#/$defs/sha256" },
+          "package_name": { "type": "string" },
+          "similarity_score": { "type": "number", "minimum": 0, "maximum": 1 },
+          "similarity_percentage": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "relationship_type": {
+            "enum": [
+              "EXACT_MATCH",
+              "LIKELY_VARIANT",
+              "RELATED_CAPABILITY",
+              "DISTANT_OR_UNRELATED"
+            ]
+          },
+          "is_exact_match": { "type": "boolean" },
+          "feature_contributions": {
+            "type": "object",
+            "properties": {
+              "permissions": { "type": "number", "minimum": 0, "maximum": 1 },
+              "code_capabilities": { "type": "number", "minimum": 0, "maximum": 1 },
+              "certificate_lineage": { "type": "number", "minimum": 0, "maximum": 1 },
+              "native_binaries": { "type": "number", "minimum": 0, "maximum": 1 },
+              "threat_and_mitre": { "type": "number", "minimum": 0, "maximum": 1 }
+            },
+            "required": [
+              "permissions",
+              "code_capabilities",
+              "certificate_lineage",
+              "native_binaries",
+              "threat_and_mitre"
+            ]
+          },
+          "shared_features": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "differing_features": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "historical_verdict": { "type": "string" },
+          "threat_family": { "type": ["string", "null"] },
+          "similarity_verdict_note": { "type": "string" }
+        },
+        "required": [
+          "sample_id",
+          "case_id",
+          "run_id",
+          "sample_sha256",
+          "package_name",
+          "similarity_score",
+          "similarity_percentage",
+          "relationship_type",
+          "is_exact_match",
+          "feature_contributions",
+          "shared_features",
+          "differing_features",
+          "historical_verdict",
+          "similarity_verdict_note"
+        ]
+      }
+    },
+    "generated_at": {
+      "$ref": "#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "schema_version",
+    "target_case_id",
+    "target_run_id",
+    "target_sample_sha256",
+    "total_candidates_searched",
+    "similar_samples",
+    "generated_at"
+  ]
+}
+

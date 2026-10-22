@@ -1,1 +1,2 @@
 """Intelligence API router initialization."""
+

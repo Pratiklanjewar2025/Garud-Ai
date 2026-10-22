@@ -244,3 +244,4 @@ def generate_deterministic_insights(
         "mitigation_recommendations": recommendations,
         "limitations": limitations,
     }
+

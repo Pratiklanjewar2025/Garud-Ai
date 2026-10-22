@@ -63,3 +63,4 @@
 - Host OS: Windows 11 with Docker Desktop.
 - KVM status: `RUNNER_ENABLED=false` enforced.
 - Ollama status: Resilient deterministic safe reasoner active with sub-second fallback.
+

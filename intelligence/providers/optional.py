@@ -34,3 +34,4 @@ def lookup_optional_provider(kind: str, canonical_value: str, provider: str = "v
         "threat_family": None,
         "reason": f"External provider {provider} network queries restricted in offline enclave.",
     }
+

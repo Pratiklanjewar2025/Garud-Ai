@@ -11,7 +11,12 @@ from intelligence.iocs import (
     is_valid_public_ip,
 )
 from intelligence.providers.offline import lookup_offline_indicator
-from intelligence.attack_mapping import map_findings_to_attack
+from intelligence.attack_mapping import (
+    map_findings_to_attack,
+    load_attack_corpus,
+    get_attack_corpus,
+    search_attack_corpus,
+)
 from analysis.ai.prompts import (
     sanitize_for_prompt,
     build_reasoning_prompt,
@@ -185,6 +190,96 @@ def test_mitre_attack_mapping_validates_schema():
     for t in mitre_data["techniques"]:
         all_citations.extend(t.get("supporting_finding_ids", []))
     assert "FINDING-ACC-01" in all_citations
+
+
+def test_mitre_full_corpus_loading_and_search():
+    """Verify loading and searching across the comprehensive 56-technique MITRE Mobile Matrix corpus."""
+    corpus = load_attack_corpus()
+    assert corpus["schema_version"] == "1.0.0"
+    assert corpus["corpus_version"] == "v14.1"
+    assert corpus["total_tactics"] == 12
+    assert corpus["total_techniques"] >= 50
+    assert len(corpus["tactics"]) == 12
+    assert len(corpus["techniques"]) >= 50
+
+    # Test tactic search
+    c2_techniques = search_attack_corpus(tactic="Command and Control")
+    assert len(c2_techniques) >= 2
+    assert any("T1437" in t["technique_id"] or "T1436" in t["technique_id"] or "C2" in t["technique_name"] or "T1071" in t["technique_id"] or "T1439" in t["technique_id"] or "Command" in t["tactic"] for t in c2_techniques)
+
+    # Test keyword search
+    keylogger_techniques = search_attack_corpus(query="accessibility")
+    assert len(keylogger_techniques) >= 1
+    assert any(t["technique_id"] == "T1437.001" for t in keylogger_techniques)
+
+    sideload_techniques = search_attack_corpus(query="sideload")
+    assert len(sideload_techniques) >= 1
+    assert any(t["technique_id"] == "T1474" for t in sideload_techniques)
+
+
+def test_mitre_mapping_full_corpus_extended_coverage():
+    """Verify that extended malware behaviors map to distinct techniques in the full corpus."""
+    case_id = str(uuid4())
+    run_id = str(uuid4())
+
+    findings = [
+        {
+            "id": "FINDING-SIDELOAD-01",
+            "rule_id": "REQUEST_INSTALL_PACKAGES_ABUSE",
+            "title": "Silent Sideloading via REQUEST_INSTALL_PACKAGES",
+            "category": "persistence",
+            "severity": "HIGH",
+            "confidence": 0.88,
+            "evidence_ids": ["ev-sl-1"],
+            "explanation": "APK requests sideload package installation from unverified sources."
+        },
+        {
+            "id": "FINDING-DEVADMIN-01",
+            "rule_id": "DEVICE_ADMIN_BIND",
+            "title": "Persistent Execution via Device Admin Policy",
+            "category": "persistence",
+            "severity": "CRITICAL",
+            "confidence": 0.92,
+            "evidence_ids": ["ev-da-1"],
+            "explanation": "APK registers BIND_DEVICE_ADMIN to block uninstallation."
+        },
+        {
+            "id": "FINDING-ROOT-01",
+            "rule_id": "ROOT_DETECTION_EVASION",
+            "title": "Security Software Discovery and Root Detection",
+            "category": "evasion",
+            "severity": "MEDIUM",
+            "confidence": 0.80,
+            "evidence_ids": ["ev-rt-1"],
+            "explanation": "Code scans for /system/bin/su and test-keys build tags."
+        },
+    ]
+
+    permissions = [
+        {"name": "android.permission.REQUEST_INSTALL_PACKAGES", "sensitive": True},
+        {"name": "android.permission.BIND_DEVICE_ADMIN", "sensitive": True},
+    ]
+
+    mitre_data = map_findings_to_attack(
+        case_id=case_id,
+        run_id=run_id,
+        findings=findings,
+        static_permissions=permissions,
+    )
+
+    tech_ids = {t["technique_id"] for t in mitre_data["techniques"]}
+    # Verify sideloading (T1474), device admin (T1628), root discovery (T1629) are mapped
+    assert "T1474" in tech_ids
+    assert "T1628" in tech_ids
+    assert "T1629" in tech_ids
+    assert mitre_data["tactics_count"] >= 3
+
+    # Validate schema
+    schema_path = SCHEMAS / "MITREAttack.json"
+    with open(schema_path, "r", encoding="utf-8") as f:
+        schema = json.load(f)
+    jsonschema.validate(instance=mitre_data, schema=schema)
+
 
 
 def test_prompt_injection_sanitization():

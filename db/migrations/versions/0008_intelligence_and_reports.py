@@ -59,3 +59,4 @@ def upgrade():
 def downgrade():
     op.drop_table("threat_intel_cache")
     op.drop_table("investigation_reports")
+

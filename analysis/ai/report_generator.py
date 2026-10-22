@@ -321,3 +321,4 @@ def generate_report_markdown(report_data: Dict[str, Any]) -> str:
         md.append(f"- {l}")
 
     return "\n".join(md)
+
