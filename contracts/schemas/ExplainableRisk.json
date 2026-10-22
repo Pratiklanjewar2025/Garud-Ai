@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garud.cyber.gov.in/schemas/ExplainableRisk.json",
+  "title": "ExplainableRisk",
+  "description": "Deterministic, evidence-grounded explainable risk assessment and completeness score for an investigation.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "investigation_id",
+    "case_id",
+    "run_id",
+    "risk_score",
+    "severity",
+    "completeness_score",
+    "confidence",
+    "factors",
+    "exfiltration_hypothesis",
+    "confidence_breakdown",
+    "analyst_overrides",
+    "model_version",
+    "created_at"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0.0" },
+    "investigation_id": { "type": "string", "format": "uuid" },
+    "case_id": { "type": "string", "format": "uuid" },
+    "run_id": { "type": "string", "format": "uuid" },
+    "risk_score": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "severity": { "type": "string", "enum": ["info", "low", "medium", "high", "critical"] },
+    "completeness_score": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "factors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["category", "name", "points", "max_points", "weight", "explanation", "evidence_ids"],
+        "properties": {
+          "category": { "type": "string", "enum": ["permissions", "capabilities", "threat_intel", "exfiltration", "evasion"] },
+          "name": { "type": "string" },
+          "points": { "type": "integer", "minimum": 0 },
+          "max_points": { "type": "integer", "minimum": 1 },
+          "weight": { "type": "number", "minimum": 0, "maximum": 1 },
+          "explanation": { "type": "string" },
+          "evidence_ids": { "type": "array", "items": { "type": "string" } },
+          "finding_ids": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "exfiltration_hypothesis": {
+      "type": "object",
+      "required": ["hypothesis_status", "sensitive_sources", "network_sinks", "tls_encrypted", "overlapping_flow", "summary"],
+      "properties": {
+        "hypothesis_status": { "type": "string", "enum": ["confirmed_overlap", "potential_overlap", "no_exfiltration_observed", "unsupported"] },
+        "sensitive_sources": { "type": "array", "items": { "type": "string" } },
+        "network_sinks": { "type": "array", "items": { "type": "string" } },
+        "tls_encrypted": { "type": "boolean" },
+        "overlapping_flow": { "type": "boolean" },
+        "summary": { "type": "string" },
+        "evidence_ids": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "confidence_breakdown": {
+      "type": "object",
+      "required": ["static_coverage", "code_coverage", "runtime_coverage", "intel_coverage", "notes"],
+      "properties": {
+        "static_coverage": { "type": "number", "minimum": 0, "maximum": 1 },
+        "code_coverage": { "type": "number", "minimum": 0, "maximum": 1 },
+        "runtime_coverage": { "type": "number", "minimum": 0, "maximum": 1 },
+        "intel_coverage": { "type": "number", "minimum": 0, "maximum": 1 },
+        "notes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "analyst_overrides": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["analyst_id", "previous_score", "override_score", "previous_severity", "override_severity", "justification", "timestamp"],
+        "properties": {
+          "analyst_id": { "type": "string" },
+          "previous_score": { "type": "integer" },
+          "override_score": { "type": "integer" },
+          "previous_severity": { "type": "string" },
+          "override_severity": { "type": "string" },
+          "justification": { "type": "string" },
+          "timestamp": { "type": "string" }
+        }
+      }
+    },
+    "model_version": { "type": "string" },
+    "created_at": { "type": "string" }
+  },
+  "additionalProperties": false
+}

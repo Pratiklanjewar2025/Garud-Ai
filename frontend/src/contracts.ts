@@ -509,6 +509,131 @@ export interface CampaignClusterGraph {
   graph_edges: Array<{ source: string; target: string; relationship: string; confidence: number }>;
 }
 
+export interface RiskFactor {
+  category: 'permissions' | 'capabilities' | 'threat_intel' | 'exfiltration' | 'evasion';
+  name: string;
+  points: number;
+  max_points: number;
+  weight: number;
+  explanation: string;
+  evidence_ids: string[];
+  finding_ids?: string[];
+}
+
+export interface ExfiltrationHypothesis {
+  hypothesis_status: 'confirmed_overlap' | 'potential_overlap' | 'no_exfiltration_observed' | 'unsupported';
+  sensitive_sources: string[];
+  network_sinks: string[];
+  tls_encrypted: boolean;
+  overlapping_flow: boolean;
+  summary: string;
+  evidence_ids: string[];
+}
+
+export interface ConfidenceBreakdown {
+  static_coverage: number;
+  code_coverage: number;
+  runtime_coverage: number;
+  intel_coverage: number;
+  notes: string[];
+}
+
+export interface AnalystOverride {
+  analyst_id: string;
+  previous_score: number;
+  override_score: number;
+  previous_severity: string;
+  override_severity: string;
+  justification: string;
+  timestamp: string;
+}
+
+export interface ExplainableRisk {
+  schema_version: '1.0.0';
+  investigation_id: string;
+  case_id: string;
+  run_id: string;
+  risk_score: number;
+  severity: Severity;
+  completeness_score: number;
+  confidence: number;
+  factors: RiskFactor[];
+  exfiltration_hypothesis: ExfiltrationHypothesis;
+  confidence_breakdown: ConfidenceBreakdown;
+  analyst_overrides: AnalystOverride[];
+  model_version: string;
+  created_at: string;
+}
+
+export interface CampaignMember {
+  investigation_id: string;
+  case_id: string;
+  sample_id: string;
+  sample_sha256: string;
+  package_name: string;
+  role: 'seed' | 'variant' | 'infrastructure_match' | 'correlated';
+  correlation_score: number;
+  evidence_ids: string[];
+}
+
+export interface CampaignDetails {
+  cluster_id: string;
+  cluster_name: string;
+  cluster_type: 'shared_c2' | 'shared_cert' | 'dna_lineage' | 'multi_vector';
+  threat_actor: string;
+  actor_name: string;
+  confidence: number;
+  shared_infrastructure: {
+    domains: string[];
+    ips: string[];
+    certificates: string[];
+  };
+  member_count: number;
+  members: CampaignMember[];
+  graph_nodes: Array<{ id: string; label: string; node_type: string }>;
+  graph_edges: Array<{ source: string; target: string; relationship: string; confidence: number }>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InvestigationCampaignsResponse {
+  investigation_id: string;
+  campaigns_count: number;
+  campaigns: Array<{
+    cluster_id: string;
+    name: string;
+    cluster_type: string;
+    threat_actor: string;
+    actor_name: string;
+    confidence: number;
+    member_count: number;
+    membership_role: string;
+    similarity_weight: number;
+    evidence_ids: string[];
+    shared_infrastructure: {
+      domains: string[];
+      ips: string[];
+      certificates: string[];
+    };
+  }>;
+  graph_edges: Array<{
+    source: string;
+    target: string;
+    source_type: string;
+    target_type: string;
+    relationship: string;
+    confidence: number;
+    uncertainty: number;
+    evidence_ids: string[];
+  }>;
+}
+
+export interface RiskOverridePayload {
+  override_score: number;
+  override_severity: Severity;
+  justification: string;
+}
+
 export interface Envelope<T> { data: T; meta: { trace_id: string } }
 
 export async function apiGet<T>(path: string, token: string): Promise<T> {

@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garud.cyber.gov.in/schemas/CampaignDetails.json",
+  "title": "CampaignDetails",
+  "description": "Comprehensive details for a suspected campaign cluster, including all member investigations and shared infrastructure graph.",
+  "type": "object",
+  "required": [
+    "cluster_id",
+    "cluster_name",
+    "cluster_type",
+    "threat_actor",
+    "actor_name",
+    "confidence",
+    "shared_infrastructure",
+    "member_count",
+    "members",
+    "graph_nodes",
+    "graph_edges",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "cluster_id": { "type": "string", "format": "uuid" },
+    "cluster_name": { "type": "string" },
+    "cluster_type": { "type": "string", "enum": ["shared_c2", "shared_cert", "dna_lineage", "multi_vector"] },
+    "threat_actor": { "type": "string" },
+    "actor_name": { "type": "string" },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "shared_infrastructure": {
+      "type": "object",
+      "required": ["domains", "ips", "certificates"],
+      "properties": {
+        "domains": { "type": "array", "items": { "type": "string" } },
+        "ips": { "type": "array", "items": { "type": "string" } },
+        "certificates": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "member_count": { "type": "integer", "minimum": 1 },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["investigation_id", "case_id", "sample_id", "sample_sha256", "package_name", "role", "correlation_score"],
+        "properties": {
+          "investigation_id": { "type": "string", "format": "uuid" },
+          "case_id": { "type": "string", "format": "uuid" },
+          "sample_id": { "type": "string", "format": "uuid" },
+          "sample_sha256": { "type": "string" },
+          "package_name": { "type": "string" },
+          "role": { "type": "string", "enum": ["seed", "variant", "infrastructure_match", "correlated"] },
+          "correlation_score": { "type": "number", "minimum": 0, "maximum": 1 },
+          "evidence_ids": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "graph_nodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "node_type"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "node_type": { "type": "string" }
+        }
+      }
+    },
+    "graph_edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["source", "target", "relationship", "confidence"],
+        "properties": {
+          "source": { "type": "string" },
+          "target": { "type": "string" },
+          "relationship": { "type": "string" },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+        }
+      }
+    },
+    "created_at": { "type": "string" },
+    "updated_at": { "type": "string" }
+  },
+  "additionalProperties": false
+}
