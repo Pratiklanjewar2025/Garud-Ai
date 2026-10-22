@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garud-ai.local/contracts/1.0.0/ThreatFeedStatus.json",
+  "title": "ThreatFeedStatus",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "properties": {
+    "total_indicators": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "providers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "count": { "type": "integer", "minimum": 0 },
+          "latest_indicator": { "type": ["string", "null"] }
+        },
+        "required": ["count"]
+      }
+    },
+    "indicator_types": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "last_sync": {
+      "type": ["string", "null"]
+    },
+    "latest_sync_runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "$ref": "#/$defs/uuid" },
+          "provider": { "type": "string" },
+          "status": { "type": "string" },
+          "indicators_added": { "type": "integer" },
+          "indicators_updated": { "type": "integer" },
+          "total_indicators": { "type": "integer" },
+          "duration_seconds": { "type": "number" },
+          "error_message": { "type": ["string", "null"] },
+          "created_at": { "type": ["string", "null"] },
+          "completed_at": { "type": ["string", "null"] }
+        },
+        "required": ["id", "provider", "status", "indicators_added", "indicators_updated", "total_indicators"]
+      }
+    }
+  },
+  "required": [
+    "total_indicators",
+    "providers",
+    "indicator_types",
+    "latest_sync_runs"
+  ]
+}

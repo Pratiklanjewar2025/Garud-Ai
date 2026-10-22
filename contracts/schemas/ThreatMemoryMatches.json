@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garud-ai.local/contracts/1.0.0/ThreatMemoryMatches.json",
+  "title": "ThreatMemoryMatches",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "investigation_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "is_committed": {
+      "type": "boolean"
+    },
+    "committed_entry": {
+      "type": ["object", "null"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "sample_sha256": { "type": "string" },
+        "package_name": { "type": "string" },
+        "malware_family": { "type": ["string", "null"] },
+        "threat_actor": { "type": ["string", "null"] },
+        "verdict": { "type": "string" },
+        "confidence": { "type": "number" },
+        "behavioral_traits": { "type": "array", "items": { "type": "string" } },
+        "analyst_notes": { "type": "string" },
+        "source_trigger": { "type": "string" },
+        "created_at": { "type": ["string", "null"] }
+      }
+    },
+    "known_variant_detected": {
+      "type": "boolean"
+    },
+    "variants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "memory_id": { "$ref": "#/$defs/uuid" },
+          "investigation_id": { "$ref": "#/$defs/uuid" },
+          "case_id": { "$ref": "#/$defs/uuid" },
+          "sample_sha256": { "type": "string" },
+          "package_name": { "type": "string" },
+          "malware_family": { "type": ["string", "null"] },
+          "threat_actor": { "type": ["string", "null"] },
+          "verdict": { "type": "string" },
+          "confidence": { "type": "number" },
+          "similarity": { "type": "number" },
+          "is_known_variant": { "type": "boolean" },
+          "behavioral_traits": { "type": "array", "items": { "type": "string" } },
+          "analyst_notes": { "type": "string" },
+          "source_trigger": { "type": "string" },
+          "created_at": { "type": ["string", "null"] }
+        },
+        "required": [
+          "memory_id",
+          "investigation_id",
+          "sample_sha256",
+          "package_name",
+          "similarity",
+          "is_known_variant"
+        ]
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "investigation_id",
+    "is_committed",
+    "known_variant_detected",
+    "variants"
+  ]
+}

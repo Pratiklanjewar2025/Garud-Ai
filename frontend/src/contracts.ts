@@ -771,6 +771,87 @@ export interface VerifyExportResult {
   reason?: string;
 }
 
+export interface ThreatFeedIndicator {
+  id: string;
+  provider: string;
+  indicator_type: string;
+  indicator_value: string;
+  threat_family?: string;
+  threat_type?: string;
+  severity: string;
+  confidence: number;
+  tags: string[];
+  feed_version: string;
+  raw_metadata: Record<string, any>;
+  first_seen?: string;
+  last_seen?: string;
+}
+
+export interface ThreatFeedStatus {
+  total_indicators: number;
+  providers: Record<string, { count: number; latest_indicator?: string | null }>;
+  indicator_types: Record<string, number>;
+  last_sync?: string | null;
+  latest_sync_runs: Array<{
+    id: string;
+    provider: string;
+    status: string;
+    indicators_added: number;
+    indicators_updated: number;
+    total_indicators: number;
+    duration_seconds: number;
+    error_message?: string | null;
+    created_at?: string | null;
+    completed_at?: string | null;
+  }>;
+}
+
+export interface ThreatFeedMatchesResponse {
+  schema_version: string;
+  investigation_id: string;
+  matches_count: number;
+  matches: ThreatFeedIndicator[];
+}
+
+export interface ThreatMemoryVariant {
+  memory_id: string;
+  investigation_id: string;
+  case_id: string;
+  sample_sha256: string;
+  package_name: string;
+  malware_family?: string;
+  threat_actor?: string;
+  verdict: string;
+  confidence: number;
+  similarity: number;
+  is_known_variant: boolean;
+  behavioral_traits: string[];
+  analyst_notes: string;
+  source_trigger: string;
+  created_at?: string | null;
+}
+
+export interface ThreatMemorySummary {
+  schema_version: string;
+  investigation_id: string;
+  is_committed: boolean;
+  committed_entry?: {
+    id: string;
+    sample_sha256: string;
+    package_name: string;
+    malware_family?: string;
+    threat_actor?: string;
+    verdict: string;
+    confidence: number;
+    behavioral_traits: string[];
+    analyst_notes: string;
+    source_trigger: string;
+    created_at?: string | null;
+  } | null;
+  known_variant_detected: boolean;
+  variants: ThreatMemoryVariant[];
+}
+
 export interface Envelope<T> { data: T; meta: { trace_id: string } }
 
 export async function apiGet<T>(path: string, token: string): Promise<T> {

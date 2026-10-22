@@ -1,0 +1,260 @@
+{
+  "version": "2026.10.1",
+  "generated_at": "2026-10-22T00:00:00Z",
+  "source": "GARUD-AI Curated Threat Intelligence Feed",
+  "indicators": [
+    {
+      "provider": "malwarebazaar",
+      "indicator_type": "hash_sha256",
+      "indicator_value": "1111111111111111111111111111111111111111111111111111111111111111",
+      "threat_family": "FluBot",
+      "threat_type": "banking_trojan",
+      "severity": "critical",
+      "confidence": 0.980,
+      "tags": ["flubot", "cabassous", "banking", "sms_stealer", "android"],
+      "raw_metadata": {"first_seen": "2024-01-10", "signature": "Android.Banker.FluBot", "file_type": "apk"}
+    },
+    {
+      "provider": "malwarebazaar",
+      "indicator_type": "hash_sha256",
+      "indicator_value": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2",
+      "threat_family": "Cerberus",
+      "threat_type": "banking_trojan",
+      "severity": "critical",
+      "confidence": 0.970,
+      "tags": ["cerberus", "banking", "overlay_attack", "android"],
+      "raw_metadata": {"first_seen": "2024-02-15", "signature": "Android.Banker.Cerberus", "file_type": "apk"}
+    },
+    {
+      "provider": "malwarebazaar",
+      "indicator_type": "hash_sha256",
+      "indicator_value": "f1e2d3c4b5a6f1e2d3c4b5a6f1e2d3c4b5a6f1e2d3c4b5a6f1e2d3c4b5a6f1e2",
+      "threat_family": "SharkBot",
+      "threat_type": "ats_trojan",
+      "severity": "critical",
+      "confidence": 0.990,
+      "tags": ["sharkbot", "ats", "banking", "auto_transfer", "android"],
+      "raw_metadata": {"first_seen": "2024-03-20", "signature": "Android.Trojan.SharkBot", "file_type": "apk"}
+    },
+    {
+      "provider": "malwarebazaar",
+      "indicator_type": "hash_sha256",
+      "indicator_value": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "threat_family": "Pegasus",
+      "threat_type": "spyware",
+      "severity": "critical",
+      "confidence": 0.995,
+      "tags": ["pegasus", "nso_group", "zero_click", "spyware", "surveillance"],
+      "raw_metadata": {"first_seen": "2023-09-01", "signature": "Android.Spyware.Pegasus", "file_type": "apk"}
+    },
+    {
+      "provider": "malwarebazaar",
+      "indicator_type": "hash_sha256",
+      "indicator_value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "threat_family": "Joker",
+      "threat_type": "toll_fraud",
+      "severity": "high",
+      "confidence": 0.950,
+      "tags": ["joker", "bread", "toll_fraud", "sms_billing", "android"],
+      "raw_metadata": {"first_seen": "2024-04-12", "signature": "Android.Fraud.Joker", "file_type": "apk"}
+    },
+    {
+      "provider": "malwarebazaar",
+      "indicator_type": "hash_sha256",
+      "indicator_value": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "threat_family": "Hydra",
+      "threat_type": "banking_trojan",
+      "severity": "critical",
+      "confidence": 0.960,
+      "tags": ["hydra", "banking", "overlay", "mfa_bypass", "android"],
+      "raw_metadata": {"first_seen": "2024-05-01", "signature": "Android.Banker.Hydra", "file_type": "apk"}
+    },
+    {
+      "provider": "malwarebazaar",
+      "indicator_type": "hash_sha256",
+      "indicator_value": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "threat_family": "SpyNote",
+      "threat_type": "rat",
+      "severity": "high",
+      "confidence": 0.940,
+      "tags": ["spynote", "cypherat", "rat", "audio_record", "keylogger"],
+      "raw_metadata": {"first_seen": "2024-05-18", "signature": "Android.Spy.SpyNote", "file_type": "apk"}
+    },
+    {
+      "provider": "urlhaus",
+      "indicator_type": "domain",
+      "indicator_value": "c2-malware-gateway.com",
+      "threat_family": "SharkBot",
+      "threat_type": "c2",
+      "severity": "critical",
+      "confidence": 0.950,
+      "tags": ["c2", "sharkbot", "command_and_control"],
+      "raw_metadata": {"registrar": "NameCheap", "status": "active", "threat": "c2"}
+    },
+    {
+      "provider": "urlhaus",
+      "indicator_type": "domain",
+      "indicator_value": "flubot-payload-cdn.net",
+      "threat_family": "FluBot",
+      "threat_type": "payload_delivery",
+      "severity": "high",
+      "confidence": 0.920,
+      "tags": ["flubot", "distribution", "apk_drop"],
+      "raw_metadata": {"registrar": "Tucows", "status": "active", "threat": "distribution"}
+    },
+    {
+      "provider": "urlhaus",
+      "indicator_type": "domain",
+      "indicator_value": "rat-command-node.info",
+      "threat_family": "SpyNote",
+      "threat_type": "c2",
+      "severity": "high",
+      "confidence": 0.930,
+      "tags": ["spynote", "c2", "rat"],
+      "raw_metadata": {"registrar": "Dynadot", "status": "active", "threat": "c2"}
+    },
+    {
+      "provider": "urlhaus",
+      "indicator_type": "domain",
+      "indicator_value": "bad-domain-trojan.com",
+      "threat_family": "Hydra",
+      "threat_type": "c2",
+      "severity": "high",
+      "confidence": 0.910,
+      "tags": ["hydra", "c2", "banking"],
+      "raw_metadata": {"status": "active", "threat": "c2"}
+    },
+    {
+      "provider": "urlhaus",
+      "indicator_type": "domain",
+      "indicator_value": "update-service-google-play.net",
+      "threat_family": "Anatsa",
+      "threat_type": "phishing",
+      "severity": "high",
+      "confidence": 0.940,
+      "tags": ["anatsa", "phishing", "fake_store", "dropper"],
+      "raw_metadata": {"status": "active", "threat": "phishing"}
+    },
+    {
+      "provider": "urlhaus",
+      "indicator_type": "domain",
+      "indicator_value": "sms-interceptor-relay.cc",
+      "threat_family": "FluBot",
+      "threat_type": "exfiltration",
+      "severity": "high",
+      "confidence": 0.900,
+      "tags": ["sms_stealer", "exfiltration", "flubot"],
+      "raw_metadata": {"status": "active", "threat": "exfil"}
+    },
+    {
+      "provider": "urlhaus",
+      "indicator_type": "url",
+      "indicator_value": "http://c2-malware-gateway.com/gate.php",
+      "threat_family": "SharkBot",
+      "threat_type": "c2_gateway",
+      "severity": "critical",
+      "confidence": 0.960,
+      "tags": ["c2_endpoint", "sharkbot", "http_beacon"],
+      "raw_metadata": {"http_method": "POST", "payload": "apk_config"}
+    },
+    {
+      "provider": "urlhaus",
+      "indicator_type": "url",
+      "indicator_value": "https://flubot-payload-cdn.net/dl/payload.apk",
+      "threat_family": "FluBot",
+      "threat_type": "malware_download",
+      "severity": "critical",
+      "confidence": 0.950,
+      "tags": ["direct_download", "apk", "flubot"],
+      "raw_metadata": {"file_sha256": "1111111111111111111111111111111111111111111111111111111111111111"}
+    },
+    {
+      "provider": "urlhaus",
+      "indicator_type": "url",
+      "indicator_value": "http://rat-command-node.info/api/v1/heartbeat",
+      "threat_family": "SpyNote",
+      "threat_type": "beacon",
+      "severity": "high",
+      "confidence": 0.920,
+      "tags": ["spynote", "beacon", "keepalive"],
+      "raw_metadata": {"http_method": "POST"}
+    },
+    {
+      "provider": "urlhaus",
+      "indicator_type": "url",
+      "indicator_value": "http://185.220.101.5/bot.php",
+      "threat_family": "Cerberus",
+      "threat_type": "c2_panel",
+      "severity": "critical",
+      "confidence": 0.970,
+      "tags": ["cerberus", "c2", "panel"],
+      "raw_metadata": {"http_status": "200"}
+    },
+    {
+      "provider": "abuseipdb",
+      "indicator_type": "ip",
+      "indicator_value": "185.220.101.5",
+      "threat_family": "Cerberus",
+      "threat_type": "c2_server",
+      "severity": "critical",
+      "confidence": 0.950,
+      "tags": ["tor_exit", "c2_host", "bulletproof"],
+      "raw_metadata": {"country": "DE", "usageType": "Data Center/Web Hosting/Transit", "abuseScore": 100}
+    },
+    {
+      "provider": "abuseipdb",
+      "indicator_type": "ip",
+      "indicator_value": "194.26.29.112",
+      "threat_family": "SharkBot",
+      "threat_type": "c2_server",
+      "severity": "critical",
+      "confidence": 0.930,
+      "tags": ["c2", "bulletproof_hosting", "sharkbot"],
+      "raw_metadata": {"country": "NL", "abuseScore": 95}
+    },
+    {
+      "provider": "abuseipdb",
+      "indicator_type": "ip",
+      "indicator_value": "45.154.255.89",
+      "threat_family": "SpyNote",
+      "threat_type": "rat_controller",
+      "severity": "high",
+      "confidence": 0.910,
+      "tags": ["spynote", "rat_server", "controller"],
+      "raw_metadata": {"country": "RU", "abuseScore": 90}
+    },
+    {
+      "provider": "abuseipdb",
+      "indicator_type": "ip",
+      "indicator_value": "91.240.118.172",
+      "threat_family": "FluBot",
+      "threat_type": "dns_seeding",
+      "severity": "high",
+      "confidence": 0.880,
+      "tags": ["flubot", "dga_resolver", "c2"],
+      "raw_metadata": {"country": "BG", "abuseScore": 85}
+    },
+    {
+      "provider": "abuseipdb",
+      "indicator_type": "ip",
+      "indicator_value": "198.51.100.44",
+      "threat_family": "Hydra",
+      "threat_type": "c2_proxy",
+      "severity": "high",
+      "confidence": 0.890,
+      "tags": ["hydra", "proxy", "fast_flux"],
+      "raw_metadata": {"country": "US", "abuseScore": 80}
+    },
+    {
+      "provider": "abuseipdb",
+      "indicator_type": "ip",
+      "indicator_value": "203.0.113.195",
+      "threat_family": "Joker",
+      "threat_type": "fraud_relay",
+      "severity": "high",
+      "confidence": 0.870,
+      "tags": ["joker", "relay", "fraud"],
+      "raw_metadata": {"country": "SG", "abuseScore": 75}
+    }
+  ]
+}

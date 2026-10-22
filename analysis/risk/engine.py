@@ -77,6 +77,7 @@ class InvestigationRiskInput:
     exfiltration: Optional[Dict[str, Any]] = None
     static_analyzed: bool = True
     analyst_overrides: Optional[List[Dict[str, Any]]] = None
+    feed_matches: Optional[List[Dict[str, Any]]] = None
 
 
 def compute_severity(score: int) -> str:
@@ -205,14 +206,20 @@ def compute_explainable_risk_pure(inp: InvestigationRiskInput) -> ExplainableRis
         conf = float(inp.threat_attribution.get("confidence_score", 0.0))
         intel_points += int(round(conf * 0.10))
 
+    feed_matches = inp.feed_matches or []
+    if feed_matches:
+        feed_boost = min(15, len(feed_matches) * 5)
+        intel_points += feed_boost
+
     intel_points = min(25, intel_points)
+    feed_note = f", {len(feed_matches)} live threat feed match(es)" if feed_matches else ""
     factors.append(RiskFactor(
         category="threat_intel",
         name="C2 Indicators & Threat Actor Correlation",
         points=intel_points,
         max_points=25,
         weight=0.25,
-        explanation=f"Discovered {len(iocs)} indicators of compromise ({len(domains)} domains, {len(ips)} IPs).",
+        explanation=f"Discovered {len(iocs)} indicators of compromise ({len(domains)} domains, {len(ips)} IPs{feed_note}).",
         evidence_ids=intel_evidence_ids[:10],
     ))
 
@@ -362,6 +369,14 @@ def calculate_investigation_risk(
         "evidence_ids": exfil.evidence_ids,
     }
 
+    # 5b. Match against Threat Feeds
+    feed_matches = []
+    try:
+        from intelligence.feeds.manager import ThreatFeedManager
+        feed_matches = ThreatFeedManager().match_investigation(conn, investigation_id)
+    except Exception:
+        pass
+
     # 6. Check existing overrides in DB if not provided
     if not analyst_overrides:
         existing_row = conn.execute(
@@ -383,6 +398,7 @@ def calculate_investigation_risk(
         exfiltration=exfil_dict,
         static_analyzed=bool(static_res),
         analyst_overrides=analyst_overrides,
+        feed_matches=feed_matches,
     )
 
     result = compute_explainable_risk_pure(inp)

@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garud-ai.local/contracts/1.0.0/ThreatMemoryCommit.json",
+  "title": "ThreatMemoryCommit",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "committed": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "investigation_id": { "$ref": "#/$defs/uuid" },
+        "case_id": { "$ref": "#/$defs/uuid" },
+        "sample_sha256": { "type": "string" },
+        "package_name": { "type": "string" },
+        "malware_family": { "type": ["string", "null"] },
+        "threat_actor": { "type": ["string", "null"] },
+        "verdict": { "type": "string" },
+        "confidence": { "type": "number" },
+        "behavioral_traits": { "type": "array", "items": { "type": "string" } },
+        "analyst_notes": { "type": "string" },
+        "source_trigger": { "type": "string" },
+        "created_at": { "$ref": "#/$defs/timestamp" },
+        "updated_at": { "$ref": "#/$defs/timestamp" }
+      },
+      "required": [
+        "id",
+        "investigation_id",
+        "case_id",
+        "sample_sha256",
+        "package_name",
+        "verdict",
+        "confidence"
+      ]
+    },
+    "finding_emitted": {
+      "type": ["object", "null"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "rule_id": { "type": "string" },
+        "title": { "type": "string" },
+        "severity": { "type": "string" },
+        "similarity": { "type": "number" },
+        "malware_family": { "type": "string" }
+      }
+    },
+    "summary": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema_version",
+    "committed",
+    "summary"
+  ]
+}

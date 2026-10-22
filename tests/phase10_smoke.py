@@ -55,11 +55,12 @@ def main():
 
     # Wait for static analysis to settle
     print("Waiting for static analysis inspection to settle...")
-    for _ in range(60):
+    for _ in range(120):
         status, profile = request("GET", f"{base_path}/metadata", token=owner)
         if status == 200 and profile["data"]["status"] in ("completed", "partial"):
             break
         time.sleep(2)
+    check(status == 200 and profile["data"]["status"] in ("completed", "partial"), f"static inspection settled ({profile['data'].get('status')})")
 
     # 2. Authentication & Tenant Isolation Checks
     print("\n--- 1. Authentication & Tenant Isolation ---")

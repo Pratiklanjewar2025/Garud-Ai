@@ -10,6 +10,7 @@ from redis import Redis
 from api.app.auth.routes import router as auth_router
 from api.app.campaigns.routes import router as campaigns_router
 from api.app.forensics.routes import router as forensics_router
+from api.app.threat_intel.routes import router as threat_intel_router
 from api.app.db import connection
 from api.app.digital_twin.routes import router as digital_twin_router
 from api.app.dna.routes import router as dna_router
@@ -31,6 +32,7 @@ app.include_router(dna_router)
 app.include_router(ai_investigation_router)
 app.include_router(campaigns_router)
 app.include_router(forensics_router)
+app.include_router(threat_intel_router)
 
 
 @app.middleware("http")

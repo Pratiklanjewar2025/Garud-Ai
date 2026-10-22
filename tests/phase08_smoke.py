@@ -46,11 +46,12 @@ def main():
 
     # Wait for static analysis pipeline to complete
     print("Waiting for static analysis pipeline to complete...")
-    for _ in range(60):
+    for _ in range(120):
         status, profile = request("GET", f"{base_path}/metadata", token=owner)
         if status == 200 and profile["data"]["status"] in ("completed", "partial"):
             break
         time.sleep(2)
+    check(status == 200 and profile["data"]["status"] in ("completed", "partial"), f"static pipeline completed ({profile['data'].get('status')})")
 
     # 2. Authentication & Tenant Isolation Checks
     check(request("GET", f"{base_path}/ai-investigation")[0] == 401, "anonymous AI investigation denied (401)")

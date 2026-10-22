@@ -1,4 +1,4 @@
-"""Threat Memory: Analyst reviews, hypothesis tracking, and false-positive auditing."""
+"""Threat Memory: Analyst reviews, hypothesis tracking, and continuous variant learning."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -10,6 +10,13 @@ try:
 except ImportError:
     def Jsonb(x: Any) -> Any:
         return x
+
+from intelligence.memory.learning import (
+    commit_investigation_to_memory,
+    find_threat_memory_variants,
+    emit_variant_findings_if_detected,
+    get_investigation_memory_summary,
+)
 
 
 def record_finding_review(
@@ -198,3 +205,13 @@ def lookup_historical_threat_memory_for_rule(
 
     return stats
 
+
+__all__ = [
+    "record_finding_review",
+    "get_finding_reviews",
+    "lookup_historical_threat_memory_for_rule",
+    "commit_investigation_to_memory",
+    "find_threat_memory_variants",
+    "emit_variant_findings_if_detected",
+    "get_investigation_memory_summary",
+]

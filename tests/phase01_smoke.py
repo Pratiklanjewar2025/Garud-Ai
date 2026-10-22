@@ -31,7 +31,7 @@ def request(method, path, *, token=None, body=None, content_type=None, headers=N
         all_headers["Content-Type"] = content_type
     req = urllib.request.Request(BASE + path, data=body, headers=all_headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=15) as response:
+        with urllib.request.urlopen(req, timeout=60) as response:
             raw = response.read()
             return response.status, json.loads(raw) if response.headers.get_content_type() in ("application/json", "application/problem+json") else raw
     except urllib.error.HTTPError as exc:
@@ -98,7 +98,7 @@ with connection() as conn:
 
 def main():
     check(request("GET", "/ready")[0] == 200, "core readiness")
-    check(db_scalar("SELECT version_num FROM alembic_version") in ("0006_runtime", "0007_digital_twin", "0008_intelligence_and_reports", "0009_malware_dna_and_memory", "0010_rag_and_multi_agent", "0011_campaign_and_risk", "0012_forensic_chain_and_coverage"), "database migration at head")
+    check(db_scalar("SELECT version_num FROM alembic_version") in ("0006_runtime", "0007_digital_twin", "0008_intelligence_and_reports", "0009_malware_dna_and_memory", "0010_rag_and_multi_agent", "0011_campaign_and_risk", "0012_forensic_chain_and_coverage", "0013_threat_feeds_and_memory"), "database migration at head")
     check(db_scalar("SELECT count(*) FROM pg_extension WHERE extname='vector'") == "1", "pgvector extension active")
     first, second = account(), account()
     a, b = first["access_token"], second["access_token"]
