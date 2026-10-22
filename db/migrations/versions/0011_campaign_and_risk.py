@@ -107,3 +107,4 @@ def downgrade():
     op.drop_table("investigation_risk_scores")
     op.drop_table("campaign_members")
     op.drop_table("campaign_clusters")
+

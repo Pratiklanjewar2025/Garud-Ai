@@ -634,6 +634,143 @@ export interface RiskOverridePayload {
   justification: string;
 }
 
+// --- Phase 10: Forensic Chain, Differential Runs, & Coverage Matrix ---
+
+export interface CustodyEvent {
+  event_id: string;
+  occurred_at: string;
+  actor_id: string;
+  action: string;
+  artifact_id: string | null;
+  artifact_kind: string | null;
+  before_hash: string;
+  after_hash: string;
+  previous_event_digest: string | null;
+  event_digest: string;
+  environment_fingerprint: Record<string, any>;
+  tool_versions: Record<string, any>;
+  signature_valid: boolean;
+}
+
+export interface CustodyChain {
+  investigation_id: string;
+  case_id: string;
+  sample_sha256: string;
+  chain_status: 'verified' | 'tampered' | 'incomplete';
+  verified_events_count: number;
+  tampered_events_count: number;
+  custody_events: CustodyEvent[];
+  violations: Array<{ event_id: string; reason: string }>;
+}
+
+export interface DifferenceItem {
+  category: string;
+  item: string;
+  present_in_a: boolean;
+  present_in_b: boolean;
+  significance: 'benign_divergence' | 'suspected_evasion' | 'untriggered_behavior' | 'environmental_limitation';
+  contextual_evidence: string;
+}
+
+export interface EvasionAssessment {
+  suspected_evasion_count: number;
+  untriggered_behavior_count: number;
+  confirmed_anti_emulation: boolean;
+  summary: string;
+  caveats: string[];
+}
+
+export interface DifferentialRun {
+  investigation_id: string;
+  case_id: string;
+  comparison_profile: string;
+  run_a_id: string;
+  run_b_id: string | null;
+  status: 'completed' | 'partial' | 'unsupported';
+  differences: DifferenceItem[];
+  evasion_assessment: EvasionAssessment;
+  environment_notes: Record<string, any>;
+}
+
+export interface MetricItem {
+  attempted: number;
+  succeeded: number;
+  failed: number;
+  unsupported: number;
+  percentage: number;
+}
+
+export interface CoverageMetrics {
+  static_rule_coverage: MetricItem;
+  api_access_coverage: MetricItem;
+  sandbox_execution_coverage: MetricItem;
+  ui_state_coverage: MetricItem;
+  capture_completeness: MetricItem;
+}
+
+export interface FailedStage {
+  stage: string;
+  state: string;
+  reason: string;
+  safety_verdict: string;
+}
+
+export interface RecommendedCheck {
+  rank: number;
+  check_id: string;
+  title: string;
+  description: string;
+  expected_evidence_gain: 'high' | 'medium' | 'low';
+  safety_tier: 'safe_offline' | 'requires_isolated_kvm' | 'requires_live_telemetry';
+  prerequisites: string[];
+}
+
+export interface CoverageMatrix {
+  investigation_id: string;
+  case_id: string;
+  run_id: string;
+  coverage_percentage: number;
+  denominator_definition: string;
+  metrics: CoverageMetrics;
+  failed_stages: FailedStage[];
+  unavailable_instrumentation: string[];
+  next_recommended_checks: RecommendedCheck[];
+}
+
+export interface ReplayManifest {
+  manifest_id: string;
+  investigation_id: string;
+  case_id?: string;
+  run_id: string;
+  apk_sha256: string;
+  emulator_image: string;
+  analysis_profile: string;
+  ruleset_version: string;
+  seed: number;
+  recorded_actions_count: number;
+  actions: any[];
+  report_generation_inputs: Record<string, any>;
+  status: 'recorded' | 'queued' | 'replaying' | 'completed' | 'unsupported';
+  reproducible: boolean;
+  deviations: any[];
+  task_id?: string;
+  created_at: string;
+}
+
+export interface VerifyExportResult {
+  valid: boolean;
+  tampered: boolean;
+  manifest_version?: string;
+  case_id?: string;
+  investigation_id?: string;
+  sample_sha256?: string;
+  verified_files_count: number;
+  total_files_count?: number;
+  tampered_files?: Array<{ path: string; expected_sha256?: string; actual_sha256?: string; reason: string }>;
+  verified_files?: string[];
+  reason?: string;
+}
+
 export interface Envelope<T> { data: T; meta: { trace_id: string } }
 
 export async function apiGet<T>(path: string, token: string): Promise<T> {

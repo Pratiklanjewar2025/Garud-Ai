@@ -70,3 +70,4 @@ from workers.tasks.enrich import process_enrichment, process_report_generation  
 from workers.tasks.dna import process_dna  # noqa: E402 - register on the shared Celery app
 from workers.tasks.ai import process_ai_investigation  # noqa: E402 - register on the shared Celery app
 from workers.tasks.correlate import process_correlation  # noqa: E402 - register on the shared Celery app
+from workers.tasks.forensics import process_replay_request  # noqa: E402 - register on the shared Celery app

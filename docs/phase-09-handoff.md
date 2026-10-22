@@ -113,3 +113,4 @@ All endpoints require investigator authentication (Bearer token) and enforce str
   - `runtime_coverage = 0.0`
   - Completeness score is capped at static analysis depth (~68–75%)
   - Data exfiltration hypothesis explicitly reports `tls_encrypted: true` and notes runtime network interception limitations.
+

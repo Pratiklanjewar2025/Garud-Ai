@@ -54,7 +54,7 @@ def _run(argv: list[str], seconds: int):
             "seconds": round(time.monotonic() - started, 2)}
 
 
-def decompile(path: str, workspace: Path, seconds: int = 75):
+def decompile(path: str, workspace: Path, seconds: int = 150):
     validate_archive(path)
     workspace.mkdir(mode=0o700, parents=True, exist_ok=True)
     jadx_out = workspace / "jadx"

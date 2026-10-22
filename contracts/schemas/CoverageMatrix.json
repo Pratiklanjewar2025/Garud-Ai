@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garud-ai.local/contracts/1.0.0/CoverageMatrix.json",
+  "title": "CoverageMatrix",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "investigation_id",
+    "case_id",
+    "run_id",
+    "coverage_percentage",
+    "denominator_definition",
+    "metrics",
+    "failed_stages",
+    "unavailable_instrumentation",
+    "next_recommended_checks"
+  ],
+  "properties": {
+    "investigation_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "case_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "run_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "coverage_percentage": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "denominator_definition": {
+      "type": "string"
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "static_rule_coverage",
+        "api_access_coverage",
+        "sandbox_execution_coverage",
+        "ui_state_coverage",
+        "capture_completeness"
+      ],
+      "properties": {
+        "static_rule_coverage": {
+          "$ref": "#/$defs/metricItem"
+        },
+        "api_access_coverage": {
+          "$ref": "#/$defs/metricItem"
+        },
+        "sandbox_execution_coverage": {
+          "$ref": "#/$defs/metricItem"
+        },
+        "ui_state_coverage": {
+          "$ref": "#/$defs/metricItem"
+        },
+        "capture_completeness": {
+          "$ref": "#/$defs/metricItem"
+        }
+      }
+    },
+    "failed_stages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stage",
+          "state",
+          "reason",
+          "safety_verdict"
+        ],
+        "properties": {
+          "stage": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "safety_verdict": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "unavailable_instrumentation": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "next_recommended_checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rank",
+          "check_id",
+          "title",
+          "description",
+          "expected_evidence_gain",
+          "safety_tier",
+          "prerequisites"
+        ],
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "check_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "expected_evidence_gain": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "safety_tier": {
+            "type": "string",
+            "enum": [
+              "safe_offline",
+              "requires_isolated_kvm",
+              "requires_live_telemetry"
+            ]
+          },
+          "prerequisites": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "metricItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attempted",
+        "succeeded",
+        "failed",
+        "unsupported",
+        "percentage"
+      ],
+      "properties": {
+        "attempted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "succeeded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unsupported": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "percentage": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garud-ai.local/contracts/1.0.0/ReplayManifest.json",
+  "title": "ReplayManifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest_id",
+    "investigation_id",
+    "run_id",
+    "apk_sha256",
+    "emulator_image",
+    "analysis_profile",
+    "ruleset_version",
+    "seed",
+    "recorded_actions_count",
+    "actions",
+    "report_generation_inputs",
+    "status",
+    "reproducible",
+    "deviations",
+    "created_at"
+  ],
+  "properties": {
+    "manifest_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "investigation_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "case_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "run_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "apk_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "emulator_image": {
+      "type": "string"
+    },
+    "analysis_profile": {
+      "type": "string"
+    },
+    "ruleset_version": {
+      "type": "string"
+    },
+    "seed": {
+      "type": "integer"
+    },
+    "recorded_actions_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "report_generation_inputs": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "recorded",
+        "queued",
+        "replaying",
+        "completed",
+        "unsupported"
+      ]
+    },
+    "reproducible": {
+      "type": "boolean"
+    },
+    "deviations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "task_id": {
+      "type": "string"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

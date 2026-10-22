@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garud-ai.local/contracts/1.0.0/CustodyChain.json",
+  "title": "CustodyChain",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "investigation_id",
+    "case_id",
+    "sample_sha256",
+    "chain_status",
+    "verified_events_count",
+    "tampered_events_count",
+    "custody_events"
+  ],
+  "properties": {
+    "investigation_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "case_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "sample_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "chain_status": {
+      "type": "string",
+      "enum": [
+        "verified",
+        "tampered",
+        "incomplete"
+      ]
+    },
+    "verified_events_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "tampered_events_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "custody_events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_id",
+          "occurred_at",
+          "actor_id",
+          "action",
+          "before_hash",
+          "after_hash",
+          "event_digest",
+          "signature_valid"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor_id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "artifact_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "artifact_kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "before_hash": {
+            "type": "string"
+          },
+          "after_hash": {
+            "type": "string"
+          },
+          "previous_event_digest": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "event_digest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "environment_fingerprint": {
+            "type": "object"
+          },
+          "tool_versions": {
+            "type": "object"
+          },
+          "signature_valid": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "violations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

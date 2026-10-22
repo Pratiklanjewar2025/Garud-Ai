@@ -15,6 +15,7 @@ RUN chmod +x /opt/jadx/bin/jadx /opt/jadx/bin/jadx-gui
 COPY api /app/api
 COPY workers /app/workers
 COPY analysis /app/analysis
+COPY evidence /app/evidence
 COPY intelligence /app/intelligence
 COPY ai /app/ai
 COPY sandbox /app/sandbox

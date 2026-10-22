@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garud-ai.local/contracts/1.0.0/DifferentialRun.json",
+  "title": "DifferentialRun",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "investigation_id",
+    "case_id",
+    "comparison_profile",
+    "run_a_id",
+    "status",
+    "differences",
+    "evasion_assessment",
+    "environment_notes"
+  ],
+  "properties": {
+    "investigation_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "case_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "comparison_profile": {
+      "type": "string"
+    },
+    "run_a_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "run_b_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "completed",
+        "partial",
+        "unsupported"
+      ]
+    },
+    "differences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "category",
+          "item",
+          "present_in_a",
+          "present_in_b",
+          "significance",
+          "contextual_evidence"
+        ],
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "item": {
+            "type": "string"
+          },
+          "present_in_a": {
+            "type": "boolean"
+          },
+          "present_in_b": {
+            "type": "boolean"
+          },
+          "significance": {
+            "type": "string",
+            "enum": [
+              "benign_divergence",
+              "suspected_evasion",
+              "untriggered_behavior",
+              "environmental_limitation"
+            ]
+          },
+          "contextual_evidence": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "evasion_assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "suspected_evasion_count",
+        "untriggered_behavior_count",
+        "confirmed_anti_emulation",
+        "summary",
+        "caveats"
+      ],
+      "properties": {
+        "suspected_evasion_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "untriggered_behavior_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "confirmed_anti_emulation": {
+          "type": "boolean"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "caveats": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "environment_notes": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  }
+}

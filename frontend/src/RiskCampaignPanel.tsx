@@ -711,3 +711,4 @@ export const RiskCampaignPanel: React.FC<Props> = ({ investigationId, token }) =
     </div>
   );
 };
+
