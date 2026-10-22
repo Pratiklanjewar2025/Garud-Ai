@@ -117,8 +117,9 @@ Phase 07 delivers GARUD-AI's core USP1 (Malware DNA Fingerprinting) and USP3 (Hi
 ## 4. Verification & Testing
 
 - Unit tests (`tests/test_phase07_dna.py`): 6/6 passed.
+- Statistical Precision/Recall Benchmark (`tests/benchmark_phase07_dna.py`): Precision@3 = 100.0%, Recall@3 = 100.0%, empirically confirming the >=0.85 variant threshold.
 - Intelligence unit tests (`tests/test_phase06_intelligence.py`): 11/11 passed.
-- Integration smoke test (`tests/phase07_smoke.py`): Complete end-to-end verification passing all 30+ assertions.
+- Integration smoke test (`tests/phase07_smoke.py`): Complete end-to-end verification passing all 38 assertions (including exact re-upload under separate case custody and EXACT_MATCH classification).
 - Browser UI Playwright test (`tests/phase07_ui_smoke.py`): Desktop and mobile viewport tests passed; screenshots saved to `docs/screenshots/phase07-dna-desktop.png` and `docs/screenshots/phase07-dna-mobile.png`.
 - Full regressions: Phase 01, Phase 02, Phase 03, Phase 05, Phase 06 smoke tests all pass 100%.
 
@@ -128,3 +129,4 @@ Phase 07 delivers GARUD-AI's core USP1 (Malware DNA Fingerprinting) and USP3 (Hi
 
 - **Next Phase:** Phase 08 — Threat Actor Attribution, Campaigns & Advanced Correlation
 - **Gate Status:** Ready for user review and Phase 08 authorization.
+

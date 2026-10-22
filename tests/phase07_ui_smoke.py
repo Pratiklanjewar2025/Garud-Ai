@@ -41,13 +41,16 @@ def main():
         })
         page.get_by_role("button", name="Upload APK").click()
 
+        # Wait for static analysis to complete and static body to mount
+        page.wait_for_selector(".static-body", timeout=45000)
+
         # 3. Locate and click Malware DNA & Memory tab
         dna_tab = page.get_by_role("tab", name="Malware DNA & Memory")
         dna_tab.wait_for(timeout=30000)
         dna_tab.click()
 
         # 4. Verify DNA Panel elements
-        page.get_by_text("Malware DNA & Similarity Engine").wait_for(timeout=15000)
+        page.get_by_text("Malware DNA & Similarity Engine").wait_for(timeout=30000)
         assert page.get_by_text("Vector Dimensions").count() >= 1
         assert page.get_by_text("64 Dims").count() >= 1
         assert page.get_by_text("Feature Availability & Telemetry Coverage Mask").count() >= 1

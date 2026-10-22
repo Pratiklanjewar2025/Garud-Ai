@@ -142,6 +142,28 @@ def main():
     check(rev2_resp["data"]["revision"] == 2, "revision incremented to 2")
     check(rev2_resp["data"]["is_false_positive"] is False, "false-positive flag reverted on confirmed verdict")
 
+    # 10. Re-upload same APK in a second case: verify cross-case custody & EXACT_MATCH detection
+    status, case2 = upload(raw_apk, "re-upload-same.apk", owner)
+    check(status == 202, "re-upload of identical sample accepted under separate case custody")
+    inv2_id = case2["data"]["investigation_id"]
+    check(inv2_id != investigation_id, "second case receives distinct investigation ID")
+
+    # Wait for static analysis on second case
+    for _ in range(60):
+        status, prof2 = request("GET", f"/api/v1/investigations/{inv2_id}/metadata", token=owner)
+        if status == 200 and prof2["data"]["status"] in ("completed", "partial"):
+            break
+        time.sleep(2)
+
+    status, sim2_resp = request("GET", f"/api/v1/investigations/{inv2_id}/similar?limit=5", token=owner)
+    check(status == 200, "second case can query similarity (200)")
+    candidates = sim2_resp["data"]["similar_samples"]
+    check(len(candidates) >= 1, "at least one candidate found for identical re-uploaded sample")
+    top_cand = candidates[0]
+    check(top_cand["relationship_type"] == "EXACT_MATCH", f"identical sample classified as EXACT_MATCH (got {top_cand['relationship_type']})")
+    check(top_cand["is_exact_match"] is True, "is_exact_match flag is True")
+    check(top_cand["similarity_score"] >= 0.999, f"similarity score is 1.0 (got {top_cand['similarity_score']})")
+
     print("Phase 07 Malware DNA, pgvector Similarity Engine & Threat Memory smoke test passed completely.")
 
 

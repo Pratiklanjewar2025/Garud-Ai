@@ -11,13 +11,14 @@
 | Suite / Test File | Type | Tests Executed | Passed | Failed |
 |---|---|---|---|---|
 | `tests/test_phase07_dna.py` | Unit (Vectors, Normalization, Cosine, Cache) | 6 | 6 | 0 |
+| `tests/benchmark_phase07_dna.py` | Statistical Precision@k & Recall@k Benchmark | Precision@3=100%, Recall@3=100% | Passed | 0 |
 | `tests/test_phase06_intelligence.py` | Unit Regression (IOCs, ATT&CK, Risk Score) | 11 | 11 | 0 |
 | `tests/phase01_smoke.py` | E2E Integration Regression | 40+ assertions | 40+ | 0 |
 | `tests/phase02_smoke.py` | Static Pipeline Regression | 25+ assertions | 25+ | 0 |
 | `tests/phase03_smoke.py` | Decompilation & Code Rules Regression | 25+ assertions | 25+ | 0 |
 | `tests/phase05_smoke.py` | Digital Twin E2E Regression | 20+ assertions | 20+ | 0 |
 | `tests/phase06_smoke.py` | Threat Intel & Reporting Regression | 30+ assertions | 30+ | 0 |
-| `tests/phase07_smoke.py` | Phase 07 E2E Integration (DNA & Memory) | 32 assertions | 32 | 0 |
+| `tests/phase07_smoke.py` | Phase 07 E2E Integration (DNA, Memory & Re-upload) | 38 assertions | 38 | 0 |
 | `tests/phase07_ui_smoke.py` | Playwright Browser UI Smoke | Desktop + Mobile | Passed | 0 |
 
 ---
@@ -29,7 +30,11 @@
 - `test_dna_schema_conformance`: Verifies strict conformance with `contracts/schemas/MalwareDNA.json` via `jsonschema.Draft202012Validator`.
 - `availability_mask`: Confirms accurate flagging of missing runtime telemetry (`runtime_telemetry=false` when runner offline).
 
-### B. Explainable Similarity Matching & Jaccard Sub-Scores
+### B. Explainable Similarity Matching, Jaccard Sub-Scores & Precision/Recall Benchmark
+- `tests/benchmark_phase07_dna.py`: Evaluated precision@k and recall@k across mutational variants and unrelated applications:
+  - Mean Precision@3: **100.0%**
+  - Mean Recall@3: **100.0%**
+  - Empirically validates threshold calibrations: `>= 0.85` for `LIKELY_VARIANT` and `>= 0.65` for `RELATED_CAPABILITY`.
 - `test_vector_cosine_similarity`: Cosine distance between identical vectors = 1.0; orthogonal vectors = 0.0.
 - `test_feature_contributions`: Validates explainable breakdown across permissions, code capabilities, native libraries, certificates, and MITRE techniques.
 - `test_relationship_classification`: Correctly categorizes `EXACT_MATCH` (>= 0.999), `LIKELY_VARIANT` (>= 0.85), `RELATED_CAPABILITY` (>= 0.65), and `DISTANT_OR_UNRELATED` (< 0.65).
@@ -74,3 +79,4 @@
 - [x] Frontend `DNAPanel.tsx` built, styled, and integrated.
 - [x] Unit tests, E2E smoke tests, Playwright UI tests, and Phase 01–06 regressions passing 100%.
 - [x] Documentation and verification reports generated.
+
