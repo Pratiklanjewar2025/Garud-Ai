@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garud.cyber.gov.in/schemas/InvestigationQA.json",
+  "title": "InvestigationQA",
+  "description": "Interactive cybersecurity Q&A response grounded in investigation evidence and RAG knowledge.",
+  "type": "object",
+  "required": [
+    "id",
+    "investigation_id",
+    "case_id",
+    "question",
+    "answer",
+    "cited_evidence_ids",
+    "cited_finding_ids",
+    "confidence",
+    "claims"
+  ],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "investigation_id": { "type": "string", "format": "uuid" },
+    "case_id": { "type": "string", "format": "uuid" },
+    "question": { "type": "string" },
+    "answer": { "type": "string" },
+    "cited_evidence_ids": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "cited_finding_ids": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["statement", "evidence_status", "citations"],
+        "properties": {
+          "statement": { "type": "string" },
+          "evidence_status": {
+            "type": "string",
+            "enum": ["factual", "inferred", "hypothesized", "unsupported"]
+          },
+          "citations": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}
+

@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garud.cyber.gov.in/schemas/CampaignCluster.json",
+  "title": "CampaignCluster",
+  "description": "Campaign correlation cluster and graph projection linking related APK investigations.",
+  "type": "object",
+  "required": [
+    "investigation_id",
+    "case_id",
+    "total_clusters",
+    "clusters",
+    "graph_nodes",
+    "graph_edges"
+  ],
+  "properties": {
+    "investigation_id": { "type": "string", "format": "uuid" },
+    "case_id": { "type": "string", "format": "uuid" },
+    "total_clusters": { "type": "integer", "minimum": 0 },
+    "clusters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["cluster_id", "cluster_name", "confidence", "member_count", "shared_infrastructure", "attributed_threat_actor"],
+        "properties": {
+          "cluster_id": { "type": "string" },
+          "cluster_name": { "type": "string" },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 100 },
+          "member_count": { "type": "integer", "minimum": 1 },
+          "shared_infrastructure": {
+            "type": "object",
+            "properties": {
+              "domains": { "type": "array", "items": { "type": "string" } },
+              "ips": { "type": "array", "items": { "type": "string" } },
+              "certificates": { "type": "array", "items": { "type": "string" } }
+            }
+          },
+          "attributed_threat_actor": { "type": "string" },
+          "sample_sha256s": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "graph_nodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "node_type"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "node_type": { "type": "string", "enum": ["investigation", "c2_domain", "c2_ip", "certificate", "threat_actor"] }
+        }
+      }
+    },
+    "graph_edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["source", "target", "relationship", "confidence"],
+        "properties": {
+          "source": { "type": "string" },
+          "target": { "type": "string" },
+          "relationship": { "type": "string" },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}
+

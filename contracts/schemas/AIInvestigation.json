@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garud.cyber.gov.in/schemas/AIInvestigation.json",
+  "title": "AIInvestigation",
+  "description": "Multi-agent cybersecurity investigation result with grounded claims, threat attribution, campaign correlation, and RAG citations.",
+  "type": "object",
+  "required": [
+    "id",
+    "investigation_id",
+    "case_id",
+    "run_id",
+    "status",
+    "claims",
+    "threat_attribution",
+    "campaign_correlation",
+    "rag_citations",
+    "model_provenance"
+  ],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "investigation_id": { "type": "string", "format": "uuid" },
+    "case_id": { "type": "string", "format": "uuid" },
+    "run_id": { "type": "string", "format": "uuid" },
+    "status": {
+      "type": "string",
+      "enum": ["completed", "partial", "failed", "pending"]
+    },
+    "orchestrator_plan": {
+      "type": "object",
+      "properties": {
+        "tasks": { "type": "array", "items": { "type": "string" } },
+        "execution_order": { "type": "array", "items": { "type": "string" } },
+        "blind_spots": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "claim_id",
+          "agent_node",
+          "statement",
+          "evidence_status",
+          "cited_evidence_ids",
+          "cited_finding_ids"
+        ],
+        "properties": {
+          "claim_id": { "type": "string" },
+          "agent_node": { "type": "string" },
+          "statement": { "type": "string" },
+          "evidence_status": {
+            "type": "string",
+            "enum": ["factual", "inferred", "hypothesized", "unsupported"]
+          },
+          "cited_evidence_ids": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "cited_finding_ids": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "uncertainty": { "type": "string" }
+        }
+      }
+    },
+    "threat_attribution": {
+      "type": "object",
+      "required": [
+        "threat_actor",
+        "actor_name",
+        "confidence_level",
+        "confidence_score",
+        "supporting_evidence",
+        "conflicting_evidence",
+        "attribution_caveats"
+      ],
+      "properties": {
+        "threat_actor": { "type": "string" },
+        "actor_name": { "type": "string" },
+        "confidence_level": {
+          "type": "string",
+          "enum": ["high", "medium", "low", "unknown"]
+        },
+        "confidence_score": { "type": "number", "minimum": 0, "maximum": 100 },
+        "supporting_evidence": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "conflicting_evidence": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "attribution_caveats": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "known_associated_families": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "campaign_correlation": {
+      "type": "object",
+      "required": [
+        "campaign_name",
+        "is_clustered",
+        "linked_investigations",
+        "shared_c2_indicators",
+        "shared_certificates"
+      ],
+      "properties": {
+        "campaign_name": { "type": "string" },
+        "is_clustered": { "type": "boolean" },
+        "linked_investigations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["investigation_id", "package_name", "similarity_score", "relationship", "shared_indicators"],
+            "properties": {
+              "investigation_id": { "type": "string", "format": "uuid" },
+              "case_id": { "type": "string", "format": "uuid" },
+              "package_name": { "type": "string" },
+              "sample_sha256": { "type": "string" },
+              "similarity_score": { "type": "number", "minimum": 0, "maximum": 1 },
+              "relationship": { "type": "string" },
+              "shared_indicators": {
+                "type": "array",
+                "items": { "type": "string" }
+              }
+            }
+          }
+        },
+        "shared_c2_indicators": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "shared_certificates": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "rag_citations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["doc_id", "doc_type", "title"],
+        "properties": {
+          "doc_id": { "type": "string" },
+          "doc_type": { "type": "string" },
+          "title": { "type": "string" },
+          "relevance_score": { "type": "number" },
+          "snippet": { "type": "string" }
+        }
+      }
+    },
+    "model_provenance": {
+      "type": "object",
+      "required": ["model_name", "fallback_used", "execution_time_ms"],
+      "properties": {
+        "model_name": { "type": "string" },
+        "fallback_used": { "type": "boolean" },
+        "execution_time_ms": { "type": "number" },
+        "unsupported_claim_rate": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    }
+  },
+  "additionalProperties": true
+}
+

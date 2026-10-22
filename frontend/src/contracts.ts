@@ -407,6 +407,108 @@ export interface FindingReviewView {
   updated_at: string;
 }
 
+export interface AIClaim {
+  claim_id: string;
+  agent_node: string;
+  statement: string;
+  evidence_status: 'factual' | 'inferred' | 'hypothesized' | 'unsupported';
+  cited_evidence_ids: string[];
+  cited_finding_ids: string[];
+  uncertainty?: string;
+}
+
+export interface ThreatAttribution {
+  threat_actor: string;
+  actor_name: string;
+  confidence_level: 'high' | 'medium' | 'low' | 'unknown';
+  confidence_score: number;
+  supporting_evidence: string[];
+  conflicting_evidence: string[];
+  attribution_caveats: string[];
+  known_associated_families: string[];
+}
+
+export interface CampaignInvestigationLink {
+  investigation_id: string;
+  case_id?: string;
+  package_name: string;
+  sample_sha256?: string;
+  similarity_score: number;
+  relationship: string;
+  shared_indicators: string[];
+}
+
+export interface CampaignCorrelation {
+  campaign_name: string;
+  is_clustered: boolean;
+  linked_investigations: CampaignInvestigationLink[];
+  shared_c2_indicators: string[];
+  shared_certificates: string[];
+}
+
+export interface RAGCitation {
+  doc_id: string;
+  doc_type: string;
+  title: string;
+  relevance_score?: number;
+  snippet?: string;
+}
+
+export interface AIInvestigationView {
+  id: string;
+  investigation_id: string;
+  case_id: string;
+  run_id: string;
+  status: string;
+  orchestrator_plan: {
+    tasks?: string[];
+    execution_order?: string[];
+    blind_spots?: string[];
+  };
+  claims: AIClaim[];
+  threat_attribution: ThreatAttribution;
+  campaign_correlation: CampaignCorrelation;
+  rag_citations: RAGCitation[];
+  model_provenance: {
+    model_name: string;
+    fallback_used: boolean;
+    execution_time_ms: number;
+    unsupported_claim_rate?: number;
+  };
+}
+
+export interface InvestigationQAView {
+  id: string;
+  investigation_id: string;
+  case_id: string;
+  question: string;
+  answer: string;
+  cited_evidence_ids: string[];
+  cited_finding_ids: string[];
+  confidence: number;
+  claims?: Array<{ statement: string; evidence_status: string; citations: string[] }>;
+}
+
+export interface CampaignClusterGraph {
+  investigation_id: string;
+  case_id: string;
+  total_clusters: number;
+  clusters: Array<{
+    cluster_id: string;
+    cluster_name: string;
+    confidence: number;
+    member_count: number;
+    shared_infrastructure: {
+      domains: string[];
+      ips: string[];
+      certificates: string[];
+    };
+    attributed_threat_actor: string;
+  }>;
+  graph_nodes: Array<{ id: string; label: string; node_type: string }>;
+  graph_edges: Array<{ source: string; target: string; relationship: string; confidence: number }>;
+}
+
 export interface Envelope<T> { data: T; meta: { trace_id: string } }
 
 export async function apiGet<T>(path: string, token: string): Promise<T> {

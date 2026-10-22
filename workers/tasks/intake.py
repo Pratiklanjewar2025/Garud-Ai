@@ -67,3 +67,5 @@ from workers.tasks.code import process_code  # noqa: E402 - register on the shar
 from workers.tasks.dynamic import dynamic_watchdog  # noqa: E402 - register on the shared Celery app
 from workers.tasks.explore import process_exploration  # noqa: E402 - register on the shared Celery app
 from workers.tasks.enrich import process_enrichment, process_report_generation  # noqa: E402 - register on the shared Celery app
+from workers.tasks.dna import process_dna  # noqa: E402 - register on the shared Celery app
+from workers.tasks.ai import process_ai_investigation  # noqa: E402 - register on the shared Celery app
