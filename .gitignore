@@ -13,3 +13,4 @@ frontend/dist/
 infra/runner-tls/
 sandbox/runner/private/
 db/migration-preview.sql
+.vscode/

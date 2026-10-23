@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import type { AIInsightsView, ApkMetadata, CertificateView, CodeHit, CodeView, ComponentItem, DNAProfileView, EvidencePublic, Finding, Investigation, InvestigationReportView, IOCView, LibraryView, MITREAttackView, ObservationKind, PermissionItem, ResourceView, RuntimeView, SimilarSampleView, StaticView, UIGraphView, UIReplayView } from './contracts';
+import type { AIInsightsView, ApkMetadata, CertificateView, CodeHit, CodeView, ComponentItem, DNAProfileView, EvidencePublic, Finding, Investigation, InvestigationListItem, InvestigationReportView, IOCView, LibraryView, MITREAttackView, ObservationKind, PermissionItem, ResourceView, RuntimeView, SimilarSampleView, StaticView, UIGraphView, UIReplayView } from './contracts';
 import RuntimePanel from './RuntimePanel';
 import DigitalTwinPanel from './DigitalTwinPanel';
 import ThreatIntelPanel from './ThreatIntelPanel';
@@ -9,11 +9,15 @@ import { AIInvestigationPanel } from './AIInvestigationPanel';
 import { RiskCampaignPanel } from './RiskCampaignPanel';
 import { ForensicChainPanel } from './ForensicChainPanel';
 import { ThreatFeedPanel } from './ThreatFeedPanel';
+import { ComparisonPanel } from './ComparisonPanel';
+import { CommandPalette } from './CommandPalette';
+import { ReportExportModal } from './ReportExportModal';
+import './design/tokens.css';
 import './core.css';
 
 type Tokens = { access_token: string; refresh_token: string; user?: { email: string } };
-type Tab = 'overview' | 'permissions' | 'components' | 'resources' | 'signing' | 'code' | 'evasion' | 'libraries' | 'runtime' | 'twin' | 'threat_intel' | 'threat_feeds' | 'reports' | 'dna' | 'ai_investigation' | 'risk_campaign' | 'forensic_chain' | 'findings';
-const tabs: Tab[] = ['overview', 'permissions', 'components', 'resources', 'signing', 'code', 'evasion', 'libraries', 'runtime', 'twin', 'threat_intel', 'threat_feeds', 'reports', 'dna', 'ai_investigation', 'risk_campaign', 'forensic_chain', 'findings'];
+type Tab = 'overview' | 'permissions' | 'components' | 'resources' | 'signing' | 'code' | 'evasion' | 'libraries' | 'runtime' | 'twin' | 'threat_intel' | 'threat_feeds' | 'compare' | 'reports' | 'dna' | 'ai_investigation' | 'risk_campaign' | 'forensic_chain' | 'findings';
+const tabs: Tab[] = ['overview', 'permissions', 'components', 'resources', 'signing', 'code', 'evasion', 'libraries', 'runtime', 'twin', 'threat_intel', 'threat_feeds', 'compare', 'reports', 'dna', 'ai_investigation', 'risk_campaign', 'forensic_chain', 'findings'];
 
 export default function CoreApp() {
   const [tokens, setTokens] = useState<Tokens | null>(null);
@@ -44,6 +48,37 @@ export default function CoreApp() {
   const [search, setSearch] = useState(''); const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(''); const [error, setError] = useState('');
   const [exportReason, setExportReason] = useState('');
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandPaletteOpen(open => !open);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const handlePaletteSelectInvestigation = async (id: string) => {
+    setIsCommandPaletteOpen(false);
+    try {
+      const full = await call<Investigation>(`/api/v1/investigations/${id}`);
+      setSelected(full);
+      setTab('overview');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not select case');
+    }
+  };
+
+  const handlePaletteNavigateTab = (targetTab: string) => {
+    setIsCommandPaletteOpen(false);
+    if (tabs.includes(targetTab as Tab)) {
+      setTab(targetTab as Tab);
+    }
+  };
 
   function keep(value: Tokens | null) { tokenRef.current = value; setTokens(value); }
   const call = useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
@@ -170,16 +205,23 @@ export default function CoreApp() {
   const visible = findings.filter(item => (filter === 'all' || item.observation_kind === filter) && `${item.title} ${item.rule_id}`.toLowerCase().includes(search.toLowerCase()));
   const hasStatic = metadata && metadata.status !== 'pending';
 
-  return <div className="app"><header className="topbar"><div className="brand"><span className="brand-mark">◈</span><span>GARUD<span className="brand-ai">-AI</span></span></div><span className="phase-pill">PHASE 10 · FORENSIC CHAIN, DIFFERENTIAL RUNS & BLIND SPOTS</span></header><main>
+  return <div className="app"><header className="topbar">
+    <div className="brand"><span className="brand-mark">◈</span><span>GARUD<span className="brand-ai">-AI</span></span></div>
+    {tokens && <div className="topbar-actions">
+      <button type="button" className="topbar-btn" onClick={() => setIsCommandPaletteOpen(true)} title="Quick search & commands (Ctrl+K or Cmd+K)"><span className="shortcut-badge">Ctrl+K</span> Quick Search</button>
+      {selected && <button type="button" className="topbar-btn" onClick={() => setIsExportModalOpen(true)} title="Export forensic report as PDF, JSON, HTML or Markdown">📄 Export Report (PDF)</button>}
+    </div>}
+    <span className="phase-pill">PHASE 11 · PREMIUM INVESTIGATION & FORENSIC SUITE</span>
+  </header><main>
     <div className="breadcrumbs">Workspace <span>/</span> Investigations {selected && <><span>/</span> {selected.id.slice(0, 8)}</>}</div>
     <section className="hero"><div><div className="eyebrow">EVIDENCE OVER ASSUMPTIONS</div><h1>Investigation workspace</h1><p>Inspect APK structure, code, software inventory and isolated runtime telemetry. Observed behavior appears only when verified runner evidence exists.</p></div><div className="hero-icon" aria-hidden="true">◇<span>G</span></div></section>
     {!tokens ? <form className="access-card" onSubmit={login}><div><strong>Investigator sign in</strong><p>Use an account provisioned by the local operator.</p></div><label className="token-label">Email<input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label><label className="token-label">Password<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label><button disabled={busy}>Sign in</button></form> : <><div className="session-line"><span>Signed in as <strong>{tokens.user?.email || email}</strong></span><button type="button" onClick={logout}>Sign out</button></div><form className="access-card" onSubmit={upload}><div><strong>New APK intake</strong><p>Upload creates a private case and bounded structural and code inspection.</p></div><label className="token-label">Case title<input value={title} maxLength={200} onChange={e => setTitle(e.target.value)} placeholder="Optional title" /></label><label className="token-label">Authorized APK<input ref={fileInput} type="file" accept=".apk,application/vnd.android.package-archive" onChange={e => setFile(e.target.files?.[0] || null)} required /></label><button disabled={busy || !file}>{busy ? 'Working…' : 'Upload APK'}</button></form></>}
     {error && <div className="notice error" role="alert">{error}</div>}{message && <div className="notice" role="status">{message}</div>}
     {tokens && <div className="grid"><section className="panel"><div className="panel-head"><div><div className="eyebrow">CASE QUEUE</div><h2>Investigations</h2></div><span>{items.length} loaded</span></div>{items.length ? items.map(item => <button className={`finding ${selected?.id === item.id ? 'selected' : ''}`} key={item.id} onClick={() => { setSelected(item); setEvents([]); setMetadata(null); setPermissions(null); setComponents(null); setResources(null); setCertificates(null); setCode(null); setEvasion(null); setLibraries(null); setRuntime(null); setGraph(null); setReplay(null); setIocs([]); setMitre(null); setInsights(null); setReports([]); setDna(null); setSimilar(null); setFindings([]); setTab('overview'); }}><span className="finding-line"><strong>Case {item.case_id.slice(0, 8)}</strong><span className="kind static">{item.status}</span></span><span className="finding-meta mono">{item.id}</span></button>) : <div className="empty">No cases yet. Upload an APK to begin.</div>}</section><section className="panel inspector"><div className="panel-head"><div><div className="eyebrow">RUN STATUS</div><h2>Evidence inspector</h2></div></div>{selected ? <><div className="artifact"><strong>{selected.status.toUpperCase()} · {selected.coverage_status} coverage</strong><span className="mono wrap">Run {selected.latest_run_id}</span><span>{runtime?.events.length ? 'Verified runner observations are available below. No malware verdict is issued.' : 'Runtime behavior has not been observed for this case; no malware verdict is issued.'}</span>{selected.status === 'partial' && metadata?.status === 'pending' && <button disabled={busy} onClick={() => void queueStatic()}>Run static scan</button>}{selected.status === 'partial' && code?.status === 'skipped' && <button disabled={busy} onClick={() => void queueCode()}>Run code scan</button>}</div><details className="evidence-details"><summary>Evidence artifacts <span>{evidence.length}</span></summary>{evidence.length ? evidence.map(item => <div className="artifact" id={`evidence-${item.id}`} key={item.id}><strong>{item.kind} · {item.validation_result}</strong><span className="mono wrap">SHA-256 {item.sha256}</span><span>{item.byte_length.toLocaleString()} bytes · {item.source_tool} {item.tool_version}</span>{(item.kind === 'static_manifest' || item.kind === 'code_sources') && <label className="export-label">Reason for sensitive source export<input value={exportReason} maxLength={200} onChange={e => setExportReason(e.target.value)} placeholder="State your authorized purpose" /></label>}<button onClick={() => void download(item)}>Download scoped artifact</button></div>) : <div className="empty small">No verified evidence yet.</div>}</details><details className="evidence-details"><summary>Progress events <span>{events.length}</span></summary>{events.length ? events.map((item, index) => <div className="event" key={`${item.event_id}-${index}`}>{item.stage}: {item.status}</div>) : <div className="empty small">Waiting for events. Status refreshes automatically.</div>}</details></> : <div className="empty">Select an investigation to see provenance and progress.</div>}</section></div>}
-    {tokens && selected && <section className="panel static-panel"><div className="panel-head"><div><div className="eyebrow">INVESTIGATION EVIDENCE</div><h2>{hasStatic && metadata?.items?.label ? metadata.items.label : 'Static analysis'}</h2></div><span className={`kind ${metadata?.status === 'completed' ? 'observed' : 'inferred'}`}>{metadata?.status || 'loading'}</span></div><div className="tab-list" role="tablist" aria-label="Investigation evidence sections">{tabs.map(key => <button type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} key={key} onClick={() => setTab(key)}>{key === 'twin' ? 'Digital Twin' : key === 'threat_intel' ? 'Threat Intel & ATT&CK' : key === 'threat_feeds' ? 'Threat Feeds & Memory' : key === 'reports' ? 'AI Reports & Risk' : key === 'dna' ? 'Malware DNA & Memory' : key === 'ai_investigation' ? 'AI Investigation & Attribution' : key === 'risk_campaign' ? 'Risk & Campaign Radar' : key === 'forensic_chain' ? 'Forensic Chain & Coverage' : (key[0].toUpperCase() + key.slice(1))}</button>)}</div>
+    {tokens && selected && <section className="panel static-panel"><div className="panel-head"><div><div className="eyebrow">INVESTIGATION EVIDENCE</div><h2>{hasStatic && metadata?.items?.label ? metadata.items.label : 'Static analysis'}</h2></div><span className={`kind ${metadata?.status === 'completed' ? 'observed' : 'inferred'}`}>{metadata?.status || 'loading'}</span></div><div className="tab-list" role="tablist" aria-label="Investigation evidence sections">{tabs.map(key => <button type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} key={key} onClick={() => setTab(key)}>{key === 'twin' ? 'Digital Twin' : key === 'threat_intel' ? 'Threat Intel & ATT&CK' : key === 'threat_feeds' ? 'Threat Feeds & Memory' : key === 'compare' ? 'Specimen Comparison' : key === 'reports' ? 'AI Reports & Risk' : key === 'dna' ? 'Malware DNA & Memory' : key === 'ai_investigation' ? 'AI Investigation & Attribution' : key === 'risk_campaign' ? 'Risk & Campaign Radar' : key === 'forensic_chain' ? 'Forensic Chain & Coverage' : (key[0].toUpperCase() + key.slice(1))}</button>)}</div>
       {tab === 'overview' && (!metadata || metadata.status === 'pending') && <div className="empty" role="status">Static scan is queued or in progress. Results will appear automatically.</div>}
       {tab === 'overview' && metadata?.status === 'failed' && <div className="notice error inside" role="alert">Static inspection failed. Intake evidence remains available. {metadata.reason}</div>}
-      {(hasStatic || tab === 'threat_feeds' || tab === 'forensic_chain' || tab === 'risk_campaign' || tab === 'ai_investigation') && <div className="static-body">
+      {(hasStatic || tab === 'threat_feeds' || tab === 'compare' || tab === 'forensic_chain' || tab === 'risk_campaign' || tab === 'ai_investigation') && <div className="static-body">
         {tab === 'overview' && <><div className="stat-grid"><div><span>Package</span><strong className="mono wrap">{metadata?.items?.package_name || 'Unavailable'}</strong></div><div><span>Version</span><strong>{metadata?.items?.version_name || 'Unavailable'}</strong></div><div><span>SDK</span><strong>{metadata?.items?.min_sdk || '?'} → {metadata?.items?.target_sdk || '?'}</strong></div><div><span>APK size</span><strong>{metadata?.items?.size_bytes?.toLocaleString() || '—'} bytes</strong></div></div><div className="static-note">Debuggable: {metadata?.items?.debuggable ? 'yes' : 'no'} · Cleartext policy: {metadata?.items?.uses_cleartext_traffic ?? 'not declared'} · Scanner: {metadata?.items?.tool_version || 'unavailable'}</div>{(metadata?.gaps?.length || 0) > 0 && <div className="coverage"><strong>Coverage and limitations</strong><ul>{metadata?.gaps?.slice(0, 12).map((gap, index) => <li key={index}>{gap}</li>)}</ul></div>}</>}
         {tab === 'permissions' && (permissions?.items?.length ? <div className="record-list">{permissions.items.map((item, index) => <div className="record" key={`${item.name}-${index}`}><span className="kind static">{item.category}</span><strong className="mono wrap">{item.name}</strong><small>{item.sensitive ? 'Sensitive capability' : 'Declared permission'} · Manifest line {item.source.line}</small></div>)}</div> : <div className="empty">No permissions were decoded. Check coverage notes before interpreting this as absence.</div>)}
         {tab === 'components' && (components?.items?.length ? <div className="record-list">{components.items.map((item, index) => <div className="record" key={`${item.kind}-${item.name}-${index}`}><span className={`kind ${item.exported ? 'inferred' : 'static'}`}>{item.kind} · {item.exported === null ? 'unknown export' : item.exported ? 'exported' : 'internal'}</span><strong className="mono wrap">{item.name}</strong><small>Manifest line {item.source.line} · {item.intent_filters.length} intent filters · Permission {item.permission || 'none declared'}</small></div>)}</div> : <div className="empty">No components were decoded.</div>)}
@@ -193,6 +235,7 @@ export default function CoreApp() {
         {tab === 'twin' && <DigitalTwinPanel graph={graph} replay={replay} busy={busy || isExploring} onQueueExploration={() => void queueExploration()} openEvidence={openEvidence} />}
         {tab === 'threat_intel' && <ThreatIntelPanel iocs={iocs} mitre={mitre} busy={busy} token={tokens.access_token} onTriggerEnrichment={() => void triggerEnrichment()} openEvidence={openEvidence} onSelectFinding={fid => { setTab('findings'); setSearch(fid); }} />}
         {tab === 'threat_feeds' && <ThreatFeedPanel investigationId={selected.id} token={tokens.access_token} />}
+        {tab === 'compare' && <ComparisonPanel currentInvestigationId={selected.id} token={tokens.access_token} />}
         {tab === 'reports' && <AIReportPanel insights={insights} reports={reports} riskScore={reports[0]?.risk_score ?? (mitre?.techniques.length ? 75 : 15)} riskSeverity={reports[0]?.risk_severity ?? (mitre?.techniques.length ? 'high' : 'low')} busy={busy} token={tokens.access_token} investigationId={selected.id} onGenerateReport={(type, fmt) => void generateReport(type, fmt)} openEvidence={openEvidence} onSelectFinding={fid => { setTab('findings'); setSearch(fid); }} />}
         {tab === 'dna' && <DNAPanel dna={dna} similar={similar} findings={findings} busy={busy} token={tokens.access_token} investigationId={selected.id} onTriggerRefresh={() => { setDna(null); setSimilar(null); }} openEvidence={openEvidence} onSelectFinding={fid => { setTab('findings'); setSearch(fid); }} />}
         {tab === 'ai_investigation' && <AIInvestigationPanel investigationId={selected.id} token={tokens.access_token} />}
@@ -201,5 +244,30 @@ export default function CoreApp() {
         {tab === 'findings' && <><div className="filters"><label>Search findings<input type="search" value={search} onChange={e => setSearch(e.target.value)} /></label><label>Source type<select value={filter} onChange={e => setFilter(e.target.value as typeof filter)}>{(['all', 'static', 'observed', 'inferred', 'external'] as const).map(kind => <option key={kind}>{kind}</option>)}</select></label></div><div className="result-count">{visible.length} of {findings.length} evidence-linked findings · observed records require runner evidence</div>{visible.length ? visible.map(item => <article className="result-card" key={item.id}><div><span className="kind static">{item.observation_kind}</span><span className={`severity ${item.severity}`}>{item.severity}</span><span className="confidence">{Math.round(Number(item.confidence) * 100)}% confidence</span></div><h3>{item.title}</h3><p>{item.explanation}</p><small>{item.source_locator?.file || 'Source unavailable'}{item.source_locator?.line ? `:${item.source_locator.line}` : ''} · {item.rule_id}</small><small>Limitations: {item.limitations.join(' ')}</small>{item.evidence_ids.map(id => <button type="button" className="evidence-link" key={id} onClick={() => openEvidence(id)}>View evidence {id.slice(0, 8)}</button>)}</article>) : <div className="empty">No matching static findings. This is not a clean verdict.</div>}</>}
       </div>}
     </section>}
+    {tokens && <>
+      <CommandPalette
+        isOpen={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        token={tokens.access_token}
+        onSelectInvestigation={handlePaletteSelectInvestigation}
+        onSelectTab={handlePaletteNavigateTab}
+        onOpenUpload={() => {
+          setIsCommandPaletteOpen(false);
+          fileInput.current?.scrollIntoView({ behavior: 'smooth' });
+        }}
+        onOpenReportModal={() => {
+          setIsCommandPaletteOpen(false);
+          setIsExportModalOpen(true);
+        }}
+      />
+      {selected && <ReportExportModal
+        isOpen={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+        investigationId={selected.id}
+        token={tokens.access_token}
+        packageName={metadata?.items?.package_name || 'Specimen'}
+        riskScore={reports[0]?.risk_score ?? (mitre?.techniques.length ? 75 : 15)}
+      />}
+    </>}
   </main><footer>GARUD-AI · Contract schema 1.0.0 · Authorized evidence analysis</footer></div>;
 }

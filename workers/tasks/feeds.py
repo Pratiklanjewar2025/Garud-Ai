@@ -23,3 +23,4 @@ def sync_threat_feeds_task(self):
     except Exception as exc:
         logger.error(f"Threat feed sync failed: {exc}", exc_info=True)
         raise self.retry(exc=exc, countdown=60)
+

@@ -852,6 +852,141 @@ export interface ThreatMemorySummary {
   variants: ThreatMemoryVariant[];
 }
 
+export interface ComparisonSummary {
+  verdict: string;
+  similarity_score: number;
+  relationship_type: string;
+  risk_delta: number;
+  critical_differences_count: number;
+  narrative: string;
+}
+
+export interface MetadataDiff {
+  base: {
+    package_name?: string;
+    version_name?: string;
+    version_code?: string;
+    min_sdk?: string;
+    target_sdk?: string;
+    size_bytes?: number;
+    sha256?: string;
+  };
+  target: {
+    package_name?: string;
+    version_name?: string;
+    version_code?: string;
+    min_sdk?: string;
+    target_sdk?: string;
+    size_bytes?: number;
+    sha256?: string;
+  };
+  changed_fields: Array<{
+    field: string;
+    base_value: any;
+    target_value: any;
+    is_critical: boolean;
+  }>;
+  size_delta_bytes: number;
+}
+
+export interface PermissionsDiff {
+  shared_count: number;
+  added_count: number;
+  removed_count: number;
+  shared: string[];
+  added: string[];
+  removed: string[];
+  dangerous_delta: number;
+}
+
+export interface ComponentsDiff {
+  shared_count: number;
+  added_count: number;
+  removed_count: number;
+  shared: string[];
+  added: string[];
+  removed: string[];
+  exported_delta: number;
+}
+
+export interface DNASimilarityDiff {
+  similarity_score: number;
+  relationship_type: string;
+  shared_features: string[];
+  differing_features: string[];
+  vector_dimensions: number;
+}
+
+export interface CodeEvasionDiff {
+  base_evasion_count: number;
+  target_evasion_count: number;
+  base_evasion_rules: string[];
+  target_evasion_rules: string[];
+  added_evasion_rules: string[];
+  removed_evasion_rules: string[];
+}
+
+export interface ThreatFeedsDiff {
+  base_matches_count: number;
+  target_matches_count: number;
+  shared_matches: string[];
+  target_novel_threat_matches: string[];
+  base_only_matches: string[];
+}
+
+export interface RiskAssessmentDiff {
+  base_score: number;
+  target_score: number;
+  score_delta: number;
+  base_severity: string;
+  target_severity: string;
+  factor_deltas?: Record<string, number>;
+}
+
+export interface MITREAttackDiff {
+  shared_techniques: string[];
+  base_only: string[];
+  target_only: string[];
+}
+
+export interface InvestigationComparison {
+  schema_version: string;
+  id: string;
+  case_id: string;
+  base_investigation_id: string;
+  target_investigation_id: string;
+  base_sample_sha256: string;
+  target_sample_sha256: string;
+  status: string;
+  comparison_summary: ComparisonSummary;
+  metadata_diff: MetadataDiff;
+  permissions_diff: PermissionsDiff;
+  components_diff: ComponentsDiff;
+  dna_similarity: DNASimilarityDiff;
+  code_evasion_diff: CodeEvasionDiff;
+  threat_feeds_diff: ThreatFeedsDiff;
+  risk_assessment_diff: RiskAssessmentDiff;
+  mitre_attack_diff: MITREAttackDiff;
+  created_at: string;
+}
+
+export interface InvestigationListItem {
+  id: string;
+  case_id: string;
+  sample_id: string;
+  latest_run_id?: string;
+  status: string;
+  coverage_status: string;
+  created_at: string;
+  updated_at: string;
+  sample_sha256?: string;
+  sample_size_bytes?: number;
+  case_title?: string;
+  package_name?: string;
+  version_name?: string;
+  label?: string;
+}
+
 export interface Envelope<T> { data: T; meta: { trace_id: string } }
 
 export async function apiGet<T>(path: string, token: string): Promise<T> {

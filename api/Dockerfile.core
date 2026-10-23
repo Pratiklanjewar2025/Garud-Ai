@@ -21,5 +21,6 @@ COPY ai /app/ai
 COPY sandbox /app/sandbox
 COPY contracts /app/contracts
 COPY db /app/db
+COPY report /app/report
 USER 10001
 EXPOSE 8000

@@ -409,3 +409,4 @@ def get_investigation_memory_summary(conn: Any, investigation_id: UUID) -> Dict[
         "variants": variants,
         "known_variant_detected": any(v.get("is_known_variant") for v in variants),
     }
+

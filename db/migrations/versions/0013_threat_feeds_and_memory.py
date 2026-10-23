@@ -107,3 +107,4 @@ def downgrade():
     op.drop_table("threat_memory_bank")
     op.drop_table("threat_feed_sync_runs")
     op.drop_table("threat_feed_indicators")
+

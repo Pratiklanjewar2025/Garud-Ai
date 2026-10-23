@@ -255,3 +255,4 @@ def test_threat_memory_matches_schema_validation():
         ],
     }
     validator.validate(valid_payload)
+

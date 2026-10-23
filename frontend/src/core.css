@@ -382,5 +382,15 @@
 .verdict-pill.suspicious{background:#4d3012;color:#ffd899}
 .verdict-pill.under_review{background:#1f2b3b;color:#92a6be}
 
+/* Phase 11 Topbar Actions */
+.topbar-actions{display:flex;align-items:center;gap:10px}
+.topbar-btn{display:inline-flex;align-items:center;gap:6px;background:#112239;border:1px solid #23456c;color:#c9e2ff;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;transition:all .15s ease}
+.topbar-btn:hover{background:#1c385e;border-color:#38bdf8;color:#ffffff}
+.shortcut-badge{background:#1e3a5f;border:1px solid #325a88;border-radius:4px;padding:1px 5px;font-size:10px;color:#38bdf8;font-family:ui-monospace,SFMono-Regular,monospace}
+@media (max-width:768px){.topbar-actions{gap:6px}.topbar-btn{padding:4px 8px;font-size:11px}}
+@media (max-width:600px){.topbar{padding:0 12px;gap:8px}.phase-pill{display:none}.topbar-actions{gap:4px}.topbar-btn{padding:4px 6px;font-size:10px}.shortcut-badge{display:none}}
+
+
+
 
 

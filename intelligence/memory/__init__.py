@@ -215,3 +215,4 @@ __all__ = [
     "emit_variant_findings_if_detected",
     "get_investigation_memory_summary",
 ]
+

@@ -13,6 +13,7 @@ from psycopg.types.json import Jsonb
 from analysis.ai.deterministic_reasoner import calculate_deterministic_risk
 from analysis.ai.llm_client import generate_ai_insights, get_ollama_status
 from analysis.ai.report_generator import generate_report_html, generate_report_markdown
+from report.build import build_forensic_report_pdf
 from api.app.auth.security import current_user, rate_limit
 from api.app.db import audit, event, get_db, utcnow
 from api.app.errors import Problem
@@ -46,7 +47,7 @@ def to_jsonable(obj: Any) -> Any:
 
 class ReportRequest(BaseModel):
     report_type: str = Field(default="executive", pattern="^(executive|technical)$")
-    format: str = Field(default="json", pattern="^(json|html|markdown)$")
+    format: str = Field(default="json", pattern="^(json|html|markdown|pdf)$")
     preferred_model: Optional[str] = None
 
 
@@ -387,6 +388,9 @@ def generate_report(
     elif body.format == "markdown":
         raw = generate_report_markdown(report_data).encode("utf-8")
         mime = "text/markdown"
+    elif body.format == "pdf":
+        raw = build_forensic_report_pdf(report_data)
+        mime = "application/pdf"
     else:
         raw = json.dumps(report_data, separators=(",", ":")).encode("utf-8")
         mime = "application/json"
@@ -457,19 +461,39 @@ def get_report_detail(
     return envelope(request, item)
 
 
+@router.get("/reports/{report_id}/download")
 @router.get("/investigations/{investigation_id}/reports/{report_id}/download")
 def download_report(
-    investigation_id: UUID,
     report_id: UUID,
+    investigation_id: Optional[UUID] = None,
     format: Optional[str] = Query(None),
     user=Depends(current_user),
     conn=Depends(get_db),
 ):
-    row = owned_investigation(conn, user["id"], investigation_id)
-    report = conn.execute(
-        "SELECT id, case_id, run_id, sample_id, schema_version, report_type, format, title, risk_score, risk_severity, summary, executive_summary, ai_insights, attack_matrix, ioc_summary, limitations, evidence_manifest, created_at FROM investigation_reports WHERE id=%s AND case_id=%s",
-        (report_id, row["case_id"]),
-    ).fetchone()
+    if investigation_id:
+        row = owned_investigation(conn, user["id"], investigation_id)
+        case_id = row["case_id"]
+    else:
+        case_id = None
+
+    if case_id:
+        report = conn.execute(
+            "SELECT id, case_id, run_id, sample_id, schema_version, report_type, format, title, risk_score, risk_severity, summary, executive_summary, ai_insights, attack_matrix, ioc_summary, limitations, evidence_manifest, created_at FROM investigation_reports WHERE id=%s AND case_id=%s",
+            (report_id, case_id),
+        ).fetchone()
+    else:
+        report = conn.execute(
+            """
+            SELECT r.id, r.case_id, r.run_id, r.sample_id, r.schema_version, r.report_type,
+                   r.format, r.title, r.risk_score, r.risk_severity, r.summary,
+                   r.executive_summary, r.ai_insights, r.attack_matrix, r.ioc_summary,
+                   r.limitations, r.evidence_manifest, r.created_at
+            FROM investigation_reports r
+            JOIN cases c ON c.id = r.case_id
+            WHERE r.id = %s AND c.owner_id = %s
+            """,
+            (report_id, user["id"]),
+        ).fetchone()
 
     if not report:
         raise Problem(404, "REPORT_NOT_FOUND", "Investigation report not found")
@@ -489,6 +513,9 @@ def download_report(
     elif req_fmt == "markdown":
         content = generate_report_markdown(item)
         return Response(content=content, media_type="text/markdown", headers={"Content-Disposition": f'attachment; filename="report-{str(report_id)[:8]}.md"'})
+    elif req_fmt == "pdf":
+        raw_pdf = build_forensic_report_pdf(item)
+        return Response(content=raw_pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="report-{str(report_id)[:8]}.pdf"'})
     else:
         content = json.dumps(item, indent=2)
         return Response(content=content, media_type="application/json", headers={"Content-Disposition": f'attachment; filename="report-{str(report_id)[:8]}.json"'})

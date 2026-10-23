@@ -1,0 +1,105 @@
+/* ==========================================================================
+   GARUD-AI Design Tokens & Accessible Cyberpunk UI Framework
+   Phase 11: Production-grade dark cybersecurity aesthetics & WCAG compliance
+   ========================================================================== */
+
+:root {
+  /* Surface & Background Palette */
+  --garud-bg-base: #050811;
+  --garud-bg-surface: #0a0f1d;
+  --garud-bg-card: #0f172a;
+  --garud-bg-elevated: #162038;
+  --garud-bg-glass: rgba(15, 23, 42, 0.85);
+  --garud-bg-overlay: rgba(5, 8, 17, 0.75);
+
+  /* Border & Dividers */
+  --garud-border-subtle: #1e293b;
+  --garud-border-default: #334155;
+  --garud-border-glow: rgba(0, 240, 255, 0.25);
+  --garud-border-danger: rgba(255, 23, 68, 0.35);
+
+  /* Typography Colors */
+  --garud-text-primary: #f8fafc;
+  --garud-text-secondary: #94a3b8;
+  --garud-text-muted: #64748b;
+  --garud-text-disabled: #475569;
+  --garud-text-inverse: #050811;
+
+  /* Accent & Forensic Severity Hues */
+  --garud-cyan: #00f0ff;
+  --garud-cyan-glow: rgba(0, 240, 255, 0.4);
+  --garud-crimson: #ff1744;
+  --garud-crimson-glow: rgba(255, 23, 68, 0.4);
+  --garud-amber: #ffb300;
+  --garud-amber-glow: rgba(255, 179, 0, 0.4);
+  --garud-emerald: #00e676;
+  --garud-emerald-glow: rgba(0, 230, 118, 0.4);
+  --garud-violet: #7c4dff;
+  --garud-violet-glow: rgba(124, 77, 255, 0.4);
+
+  /* Fonts */
+  --garud-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", "Helvetica Neue", sans-serif;
+  --garud-font-mono: "JetBrains Mono", "Fira Code", "SFMono-Regular", Consolas, Menlo, monospace;
+
+  /* Spacing Scale */
+  --garud-space-1: 4px;
+  --garud-space-2: 8px;
+  --garud-space-3: 12px;
+  --garud-space-4: 16px;
+  --garud-space-5: 20px;
+  --garud-space-6: 24px;
+  --garud-space-8: 32px;
+  --garud-space-10: 40px;
+
+  /* Radii */
+  --garud-radius-sm: 4px;
+  --garud-radius-md: 8px;
+  --garud-radius-lg: 12px;
+  --garud-radius-xl: 16px;
+  --garud-radius-full: 9999px;
+
+  /* Elevation & Shadows */
+  --garud-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --garud-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.5);
+  --garud-shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.6), 0 4px 6px -4px rgba(0, 0, 0, 0.6);
+  --garud-shadow-cyan: 0 0 15px rgba(0, 240, 255, 0.25);
+  --garud-shadow-crimson: 0 0 15px rgba(255, 23, 68, 0.25);
+
+  /* Transitions */
+  --garud-transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --garud-transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Accessible Reduced Motion Mode */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* High Contrast Keyboard Focus Rings */
+:focus-visible {
+  outline: 2px solid var(--garud-cyan);
+  outline-offset: 2px;
+  box-shadow: 0 0 8px var(--garud-cyan);
+}
+
+/* Scrollbar Customization */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--garud-bg-surface);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--garud-border-default);
+  border-radius: var(--garud-radius-sm);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--garud-cyan);
+}
+

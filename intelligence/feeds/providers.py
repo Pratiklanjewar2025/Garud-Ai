@@ -181,3 +181,4 @@ class AbuseIPDBProvider(BaseFeedProvider):
         # In baseline / air-gapped runs, provides curated abusive IP indicators
         curated = CuratedThreatFeedProvider().fetch_indicators()
         return [ind for ind in curated if ind["provider"] == self.name]
+

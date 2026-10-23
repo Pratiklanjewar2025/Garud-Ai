@@ -185,13 +185,67 @@ def create_investigation(body: InvestigationInput, request: Request, idempotency
 
 
 @router.get("/investigations")
-def investigations(request: Request, cursor: datetime | None = None, limit: int = 20,
-                   user=Depends(current_user), conn=Depends(get_db)):
+def investigations(
+    request: Request,
+    cursor: datetime | None = None,
+    limit: int = 20,
+    search: str | None = None,
+    status: str | None = None,
+    case_id: UUID | None = None,
+    user=Depends(current_user),
+    conn=Depends(get_db),
+):
     if not 1 <= limit <= 100:
         raise Problem(422, "INVALID_SCHEMA", "Limit must be between 1 and 100")
-    rows = conn.execute("SELECT i.* FROM investigations i JOIN cases c ON c.id=i.case_id WHERE c.owner_id=%s AND (%s::timestamptz IS NULL OR i.created_at < %s) ORDER BY i.created_at DESC LIMIT %s",
-                        (user["id"], cursor, cursor, limit + 1)).fetchall()
-    return envelope(request, [as_investigation(row) for row in rows[:limit]], cursor=rows[limit - 1]["created_at"].isoformat() if len(rows) > limit else None)
+
+    query = """
+        SELECT i.*, s.sha256 as sample_sha256, s.size as sample_size_bytes, c.title as case_title,
+               sr.metadata->>'package_name' as package_name,
+               sr.metadata->>'version_name' as version_name,
+               sr.metadata->>'label' as label
+        FROM investigations i
+        JOIN cases c ON c.id = i.case_id
+        LEFT JOIN apk_samples s ON s.id = i.sample_id
+        LEFT JOIN static_results sr ON sr.run_id = i.latest_run_id
+        WHERE c.owner_id = %s
+    """
+    params = [user["id"]]
+
+    if cursor:
+        query += " AND i.created_at < %s"
+        params.append(cursor)
+
+    if case_id:
+        query += " AND i.case_id = %s"
+        params.append(case_id)
+
+    if status:
+        query += " AND i.status = %s"
+        params.append(status)
+
+    if search:
+        s_term = f"%{search.strip().lower()}%"
+        query += " AND (LOWER(c.title) LIKE %s OR LOWER(s.sha256) LIKE %s OR LOWER(COALESCE(sr.metadata->>'package_name', '')) LIKE %s OR LOWER(COALESCE(sr.metadata->>'label', '')) LIKE %s)"
+        params.extend([s_term, s_term, s_term, s_term])
+
+    query += " ORDER BY i.created_at DESC LIMIT %s"
+    params.append(limit + 1)
+
+    rows = conn.execute(query, tuple(params)).fetchall()
+
+    def _fmt(row):
+        d = as_investigation(row)
+        d["sample_sha256"] = row.get("sample_sha256")
+        d["sample_size_bytes"] = row.get("sample_size_bytes")
+        d["case_title"] = row.get("case_title")
+        d["package_name"] = row.get("package_name")
+        d["version_name"] = row.get("version_name")
+        d["label"] = row.get("label")
+        return d
+
+    data = [_fmt(row) for row in rows[:limit]]
+    next_cursor = rows[limit - 1]["created_at"].isoformat() if len(rows) > limit else None
+    return envelope(request, data, cursor=next_cursor)
 
 
 @router.get("/investigations/{investigation_id}")

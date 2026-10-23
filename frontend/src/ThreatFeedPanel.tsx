@@ -714,3 +714,4 @@ export function ThreatFeedPanel({ investigationId, token }: Props) {
     </div>
   );
 }
+

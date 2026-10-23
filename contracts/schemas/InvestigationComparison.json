@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://garud-ai.local/contracts/1.0.0/InvestigationComparison.json",
+  "title": "InvestigationComparison",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "case_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "base_investigation_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "target_investigation_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "base_sample_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "target_sample_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "status": {
+      "enum": [
+        "completed",
+        "partial",
+        "failed"
+      ]
+    },
+    "comparison_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "verdict": {
+          "type": "string"
+        },
+        "similarity_score": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0
+        },
+        "relationship_type": {
+          "enum": [
+            "EXACT_MATCH",
+            "KNOWN_VARIANT",
+            "SUSPECTED_VARIANT",
+            "RELATED_FAMILY",
+            "DISTANT",
+            "UNRELATED"
+          ]
+        },
+        "risk_delta": {
+          "type": "number"
+        },
+        "critical_differences_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "narrative": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "verdict",
+        "similarity_score",
+        "relationship_type",
+        "risk_delta",
+        "critical_differences_count",
+        "narrative"
+      ]
+    },
+    "metadata_diff": {
+      "type": "object"
+    },
+    "permissions_diff": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shared_count": { "type": "integer", "minimum": 0 },
+        "added_count": { "type": "integer", "minimum": 0 },
+        "removed_count": { "type": "integer", "minimum": 0 },
+        "shared": { "type": "array", "items": { "type": "string" } },
+        "added": { "type": "array", "items": { "type": "string" } },
+        "removed": { "type": "array", "items": { "type": "string" } },
+        "dangerous_delta": { "type": "integer" }
+      },
+      "required": [
+        "shared_count",
+        "added_count",
+        "removed_count",
+        "shared",
+        "added",
+        "removed",
+        "dangerous_delta"
+      ]
+    },
+    "components_diff": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shared_count": { "type": "integer", "minimum": 0 },
+        "added_count": { "type": "integer", "minimum": 0 },
+        "removed_count": { "type": "integer", "minimum": 0 },
+        "shared": { "type": "array", "items": { "type": "string" } },
+        "added": { "type": "array", "items": { "type": "string" } },
+        "removed": { "type": "array", "items": { "type": "string" } },
+        "exported_delta": { "type": "integer" }
+      },
+      "required": [
+        "shared_count",
+        "added_count",
+        "removed_count",
+        "shared",
+        "added",
+        "removed",
+        "exported_delta"
+      ]
+    },
+    "dna_similarity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "similarity_score": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+        "relationship_type": { "type": "string" },
+        "shared_features": { "type": "array", "items": { "type": "string" } },
+        "differing_features": { "type": "array", "items": { "type": "string" } },
+        "vector_dimensions": { "type": "integer" }
+      },
+      "required": [
+        "similarity_score",
+        "relationship_type",
+        "shared_features",
+        "differing_features"
+      ]
+    },
+    "code_evasion_diff": {
+      "type": "object"
+    },
+    "threat_feeds_diff": {
+      "type": "object"
+    },
+    "risk_assessment_diff": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "base_score": { "type": "number" },
+        "target_score": { "type": "number" },
+        "score_delta": { "type": "number" },
+        "base_severity": { "type": "string" },
+        "target_severity": { "type": "string" },
+        "factor_deltas": { "type": "object" }
+      },
+      "required": [
+        "base_score",
+        "target_score",
+        "score_delta",
+        "base_severity",
+        "target_severity"
+      ]
+    },
+    "mitre_attack_diff": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shared_techniques": { "type": "array", "items": { "type": "string" } },
+        "base_only": { "type": "array", "items": { "type": "string" } },
+        "target_only": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": [
+        "shared_techniques",
+        "base_only",
+        "target_only"
+      ]
+    },
+    "created_at": {
+      "$ref": "#/$defs/timestamp"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "case_id",
+    "base_investigation_id",
+    "target_investigation_id",
+    "base_sample_sha256",
+    "target_sample_sha256",
+    "status",
+    "comparison_summary",
+    "metadata_diff",
+    "permissions_diff",
+    "components_diff",
+    "dna_similarity",
+    "risk_assessment_diff",
+    "mitre_attack_diff",
+    "created_at"
+  ]
+}
+

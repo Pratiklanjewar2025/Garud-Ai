@@ -340,3 +340,4 @@ class ThreatFeedManager:
                     })
 
         return matched_results
+

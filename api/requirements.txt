@@ -13,3 +13,4 @@ SQLAlchemy==2.0.44
 androguard==4.1.4
 jsonschema==4.26.0
 pyelftools==0.32
+reportlab==4.2.5
