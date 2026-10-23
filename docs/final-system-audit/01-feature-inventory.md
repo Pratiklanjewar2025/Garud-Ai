@@ -46,3 +46,4 @@
 - **Host Operating System:** Windows 11 Enterprise (x64)
 - **Container Engine:** Docker Desktop (WSL2 Ubuntu 24.04 Linux subsystem)
 - **Dynamic Sandbox Runner Policy:** `RUNNER_ENABLED=false` (Production Host Boundary). The Linux KVM QEMU/Frida Android runner requires nested hardware virtualization (`/dev/kvm`). Under Windows 11 Docker Desktop, the engine operates in fail-closed static and threat-intelligence mode, explicitly stating unobserved runtime telemetry in reports rather than simulating results.
+

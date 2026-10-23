@@ -80,3 +80,4 @@
 **File:** `report/build.py`
 - Added `_find_logo_path()` discovery searching `report/assets/logo.png` and workspace root.
 - Integrated `reportlab.platypus.Image` (`RLImage`) in a 2-column header table side-by-side with dossier metadata, eliminating text redundancy and ensuring crisp, publication-grade styling.
+

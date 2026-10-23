@@ -56,3 +56,4 @@
   - `JSON`
 - **Dossier Cards:** Each card offers four direct authenticated download options: `PDF`, `HTML`, `MD`, and `JSON`.
 - **Top-right Export Modal:** Generates reports with fresh idempotency keys and triggers automatic binary download.
+

@@ -66,3 +66,4 @@ docker compose --env-file .env -f infra/compose.yaml exec -T api python -m api.a
 4. Select **PDF Forensic Dossier** (or HTML / Markdown / JSON).
 5. Click **"Generate PDF Report"** or **"Generate Forensic Report"**.
 6. Click **PDF** to download the signed, cryptographic dossier with embedded branding.
+

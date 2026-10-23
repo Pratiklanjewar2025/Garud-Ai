@@ -67,3 +67,4 @@
 ## 5. UI/UX Asset Gap: Logo Integration
 - **Visual Evidence:** Project contained high-resolution `logo.png` at root (`2172x724` RGBA image with falcon shield and `GARUD-AI` title typography), but the UI displayed generic unicode text `◈ GARUD-AI`.
 - **Requirement:** Integrate `logo.png` into navbar, landing, favicon, and generated PDF reports without redundant duplicate titles.
+
