@@ -1,0 +1,83 @@
+# GARUD-AI Production Docker Compose Configuration Overlay
+# Usage: docker compose -f infra/compose.yaml -f infra/compose.prod.yaml --env-file .env up -d
+
+services:
+  postgres:
+    restart: unless-stopped
+    mem_limit: 2g
+    cpus: 2.0
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
+
+  redis:
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1.0
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+
+  minio:
+    restart: unless-stopped
+    mem_limit: 2g
+    cpus: 2.0
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
+
+  api:
+    restart: unless-stopped
+    mem_limit: 2g
+    cpus: 2.0
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
+
+  worker:
+    restart: unless-stopped
+    mem_limit: 2g
+    cpus: 2.0
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "5"
+
+  beat:
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+
+  web:
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1.0
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+
+  proxy:
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1.0
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "5"

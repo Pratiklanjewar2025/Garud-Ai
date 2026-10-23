@@ -14,3 +14,5 @@ infra/runner-tls/
 sandbox/runner/private/
 db/migration-preview.sql
 .vscode/
+backups/
+*.sql

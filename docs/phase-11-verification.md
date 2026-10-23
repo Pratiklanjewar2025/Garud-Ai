@@ -110,3 +110,4 @@ Playwright headless browser testing was performed against the live proxy (`http:
 - [x] Playwright UI smoke test (`tests/phase11_ui_smoke.py`) passed 100%.
 - [x] Zero regressions across existing Phases 01–10 and Live Threat Feeds.
 - [x] `RUNNER_ENABLED=false` strictly preserved on Windows 11 host.
+
