@@ -9,7 +9,7 @@ interface AIReportPanelProps {
   busy: boolean;
   token: string;
   investigationId: string;
-  onGenerateReport: (reportType: 'executive' | 'technical', format: 'html' | 'markdown' | 'json') => void;
+  onGenerateReport: (reportType: 'executive' | 'technical', format: 'html' | 'markdown' | 'json' | 'pdf') => void;
   openEvidence: (id: string) => void;
   onSelectFinding?: (findingId: string) => void;
 }
@@ -27,7 +27,7 @@ export default function AIReportPanel({
   onSelectFinding,
 }: AIReportPanelProps) {
   const [reportType, setReportType] = useState<'executive' | 'technical'>('executive');
-  const [reportFormat, setReportFormat] = useState<'html' | 'markdown' | 'json'>('html');
+  const [reportFormat, setReportFormat] = useState<'html' | 'markdown' | 'json' | 'pdf'>('pdf');
   const [selectedReport, setSelectedReport] = useState<InvestigationReportView | null>(null);
 
   const sevUpper = (riskSeverity || 'info').toUpperCase();
@@ -42,9 +42,26 @@ export default function AIReportPanel({
       ? '#4ade80'
       : '#22d3ee';
 
-  const downloadReport = (reportId: string, format: string) => {
-    const url = `/api/v1/investigations/${investigationId}/reports/${reportId}/download?format=${format}`;
-    window.open(url, '_blank');
+  const downloadReport = async (reportId: string, format: string) => {
+    try {
+      const url = `/api/v1/investigations/${investigationId}/reports/${reportId}/download?format=${format}`;
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(`Download failed with status ${res.status}`);
+      const blob = await res.blob();
+      const objUrl = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      const ext = format === 'markdown' ? 'md' : format;
+      a.download = `GARUD-AI-Report-${reportId.slice(0, 8)}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(objUrl);
+      a.remove();
+    } catch (err: any) {
+      alert(`Download failed: ${err.message}`);
+    }
   };
 
   return (
@@ -81,8 +98,9 @@ export default function AIReportPanel({
               Format:
               <select
                 value={reportFormat}
-                onChange={e => setReportFormat(e.target.value as 'html' | 'markdown' | 'json')}
+                onChange={e => setReportFormat(e.target.value as 'html' | 'markdown' | 'json' | 'pdf')}
               >
+                <option value="pdf">PDF Forensic Dossier</option>
                 <option value="html">HTML Report</option>
                 <option value="markdown">Markdown</option>
                 <option value="json">JSON</option>
@@ -224,8 +242,17 @@ export default function AIReportPanel({
                   <div className="report-download-group">
                     <button
                       type="button"
+                      className="download-btn pdf"
+                      onClick={() => downloadReport(rep.id, 'pdf')}
+                      title="Download PDF Dossier"
+                    >
+                      PDF
+                    </button>
+                    <button
+                      type="button"
                       className="download-btn html"
                       onClick={() => downloadReport(rep.id, 'html')}
+                      title="Download HTML Report"
                     >
                       HTML
                     </button>

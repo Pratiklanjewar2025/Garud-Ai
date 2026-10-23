@@ -12,6 +12,7 @@ import { ThreatFeedPanel } from './ThreatFeedPanel';
 import { ComparisonPanel } from './ComparisonPanel';
 import { CommandPalette } from './CommandPalette';
 import { ReportExportModal } from './ReportExportModal';
+import garudLogo from './assets/logo.png';
 import './design/tokens.css';
 import './core.css';
 
@@ -180,7 +181,7 @@ export default function CoreApp() {
     try { await call(`/api/v1/investigations/${selected.id}/enrich`, { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() } }); setMessage('Threat intelligence enrichment & ATT&CK mapping queued.'); }
     catch (caught) { setError(caught instanceof Error ? caught.message : 'Could not queue threat enrichment'); } finally { setBusy(false); }
   }
-  async function generateReport(type: 'executive' | 'technical', fmt: 'html' | 'markdown' | 'json') {
+  async function generateReport(type: 'executive' | 'technical', fmt: 'html' | 'markdown' | 'json' | 'pdf') {
     if (!selected) return; setBusy(true); setError('');
     try {
       const rep = await call<InvestigationReportView>(`/api/v1/investigations/${selected.id}/reports`, {
@@ -206,7 +207,9 @@ export default function CoreApp() {
   const hasStatic = metadata && metadata.status !== 'pending';
 
   return <div className="app"><header className="topbar">
-    <div className="brand"><span className="brand-mark">◈</span><span>GARUD<span className="brand-ai">-AI</span></span></div>
+    <div className="brand" title="GARUD-AI // Autonomous Mobile Malware Investigation & Forensic Triage">
+      <img src={garudLogo} alt="GARUD-AI" className="brand-logo" />
+    </div>
     {tokens && <div className="topbar-actions">
       <button type="button" className="topbar-btn" onClick={() => setIsCommandPaletteOpen(true)} title="Quick search & commands (Ctrl+K or Cmd+K)"><span className="shortcut-badge">Ctrl+K</span> Quick Search</button>
       {selected && <button type="button" className="topbar-btn" onClick={() => setIsExportModalOpen(true)} title="Export forensic report as PDF, JSON, HTML or Markdown">📄 Export Report (PDF)</button>}

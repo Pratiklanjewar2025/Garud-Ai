@@ -145,3 +145,4 @@ This script guides evaluators, investigators, and officers through a live demons
 1. **Windows 11 Enclave:** Dynamic behavioral execution via Linux/KVM (`RUNNER_ENABLED=false`) is offline on this Windows host. In compliance with core project ethics, GARUD-AI never fabricates dynamic telemetry or claims zero-day execution on an offline runner.
 2. **Coverage Integrity:** All offline runner checks are explicitly accounted for in the coverage denominator rather than hidden.
 3. **External AI Backends:** AI hypothesis generation uses the deterministic reasoner fallback when local Ollama instances are offline, guaranteeing that no hallucinated or uncited assertions enter the forensic chain.
+

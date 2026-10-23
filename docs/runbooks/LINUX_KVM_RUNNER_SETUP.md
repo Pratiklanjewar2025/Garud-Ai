@@ -94,3 +94,4 @@ From the primary API host, execute the runner smoke test:
 python tests/phase04_smoke.py
 ```
 When online, the runner receives APK payloads via secure mTLS streaming, executes 180-second instrumentation sessions within snapshot-reverted AVDs, captures Frida API traces and network PCAPs, and posts encrypted artifacts back to the custody chain.
+

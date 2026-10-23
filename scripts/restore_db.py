@@ -68,3 +68,4 @@ if __name__ == "__main__":
 
     success = restore_database(args.backup_file, args.force)
     sys.exit(0 if success else 1)
+

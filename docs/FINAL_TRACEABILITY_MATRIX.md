@@ -88,3 +88,4 @@
 | **Production Docker Deployment** | Resource limits, `read_only: true`, `no-new-privileges`, `infra/compose.prod.yaml` | `docker compose config` | **VERIFIED & WORKING** |
 | **Disaster Recovery & Backup** | Automated pg_dump backup with cryptographic SHA-256 verification | `scripts/backup_db.py`<br>`scripts/restore_db.py` | **VERIFIED & WORKING** |
 | **Frontend Production Build** | Vite + React 18 + TypeScript strict type-checking | `npm --prefix frontend run build` | **VERIFIED & WORKING** (0 errors) |
+

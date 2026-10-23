@@ -5,6 +5,7 @@ import hashlib
 import html
 import io
 import json
+import os
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 from uuid import UUID, uuid4
@@ -14,10 +15,24 @@ try:
     from reportlab.lib.pagesizes import letter
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import inch
-    from reportlab.platypus import HRFlowable, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import HRFlowable, Image as RLImage, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
     REPORTLAB_AVAILABLE = True
 except ImportError:
     REPORTLAB_AVAILABLE = False
+
+
+def _find_logo_path() -> Optional[str]:
+    candidates = [
+        os.path.join(os.path.dirname(__file__), "assets", "logo.png"),
+        os.path.join(os.path.dirname(__file__), "..", "logo.png"),
+        os.path.join(os.getcwd(), "logo.png"),
+        "/app/report/assets/logo.png",
+        "/app/logo.png",
+    ]
+    for c in candidates:
+        if os.path.isfile(c):
+            return c
+    return None
 
 
 def _safe_str(val: Any) -> str:
@@ -182,8 +197,26 @@ def build_forensic_report_pdf(report_data: Dict[str, Any]) -> bytes:
 
         # 1. Header Banner
         title_text = report_data.get("title", "Forensic Investigation Dossier")
-        story.append(Paragraph("GARUD-AI // CYBERSECURITY FORENSIC DOSSIER", subtitle_style))
-        story.append(Paragraph(title_text, title_style))
+        logo_path = _find_logo_path()
+        if logo_path:
+            logo_img = RLImage(logo_path, width=144, height=48)
+            hdr_text = Paragraph(
+                f"<font color='#06b6d4'><b>CYBERSECURITY FORENSIC DOSSIER</b></font><br/>"
+                f"<font size=13 color='#0a0f1d'><b>{title_text}</b></font>",
+                subtitle_style
+            )
+            hdr_table = Table([[logo_img, hdr_text]], colWidths=[155, 385])
+            hdr_table.setStyle(TableStyle([
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                ("TOPPADDING", (0, 0), (-1, -1), 0),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+            ]))
+            story.append(hdr_table)
+        else:
+            story.append(Paragraph("GARUD-AI // CYBERSECURITY FORENSIC DOSSIER", subtitle_style))
+            story.append(Paragraph(title_text, title_style))
         story.append(Spacer(1, 4))
         story.append(HRFlowable(width="100%", thickness=2, color=c_primary, spaceAfter=10))
 

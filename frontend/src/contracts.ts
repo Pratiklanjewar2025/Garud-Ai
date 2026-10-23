@@ -1001,13 +1001,16 @@ export async function apiGet<T>(path: string, token: string): Promise<T> {
   return envelope.data;
 }
 
-export async function apiPost<T, R>(path: string, token: string, body?: T): Promise<R> {
+export async function apiPost<T, R>(path: string, token: string, body?: T, headers?: Record<string, string>): Promise<R> {
+  const reqId = crypto.randomUUID();
   const response = await fetch(path, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
-      'X-Request-ID': crypto.randomUUID(),
+      'X-Request-ID': reqId,
+      'Idempotency-Key': reqId,
+      ...headers,
     },
     body: body ? JSON.stringify(body) : undefined,
   });

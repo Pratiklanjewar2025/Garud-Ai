@@ -70,9 +70,10 @@ def validate_archive(path: str):
                 compressed_total += entry.compress_size
                 if total > MAX_UNCOMPRESSED or (entry.file_size > 1024 * 1024 and entry.file_size > max(1, entry.compress_size) * MAX_RATIO):
                     raise Problem(422, "INVALID_APK", "APK exceeds archive expansion limits")
-                with archive.open(entry) as member:
-                    while member.read(1024 * 1024):
-                        pass
+                if entry.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                    with archive.open(entry) as member:
+                        while member.read(1024 * 1024):
+                            pass
             if total > max(1, compressed_total) * MAX_RATIO:
                 raise Problem(422, "INVALID_APK", "APK exceeds archive expansion limits")
             if "AndroidManifest.xml" not in names or "classes.dex" not in names:
@@ -83,7 +84,7 @@ def validate_archive(path: str):
 
 def receive_apk(file: UploadFile) -> ValidatedApk:
     name = file.filename or ""
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._ -]{0,127}\.apk", name, flags=re.IGNORECASE) or ".." in name:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._ \(\)\[\]\-]{0,127}\.apk", name, flags=re.IGNORECASE) or ".." in name or "/" in name or "\\" in name:
         raise Problem(422, "INVALID_FILENAME", "Upload filename must be a simple .apk name")
     if file.content_type not in ALLOWED_TYPES:
         raise Problem(422, "INVALID_CONTENT_TYPE", "Unsupported APK content type")

@@ -270,6 +270,8 @@
 .report-download-group{display:flex;gap:6px}
 .download-btn{background:#133355;border:1px solid #27578a;color:#cde4fb;border-radius:5px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer}
 .download-btn:hover{background:#1d4b7c}
+.download-btn.pdf{border-color:#e11d48;background:#2b0e16;color:#fda4af}
+.download-btn.pdf:hover{background:#4c1422;border-color:#f43f5e;color:#ffffff}
 .download-btn.html{border-color:#1c697e;color:#76e4f7}
 .download-btn.md{border-color:#3369a3;color:#a5ccfa}
 .download-btn.json{border-color:#5c3e8e;color:#ddaaff}
@@ -389,6 +391,22 @@
 .shortcut-badge{background:#1e3a5f;border:1px solid #325a88;border-radius:4px;padding:1px 5px;font-size:10px;color:#38bdf8;font-family:ui-monospace,SFMono-Regular,monospace}
 @media (max-width:768px){.topbar-actions{gap:6px}.topbar-btn{padding:4px 8px;font-size:11px}}
 @media (max-width:600px){.topbar{padding:0 12px;gap:8px}.phase-pill{display:none}.topbar-actions{gap:4px}.topbar-btn{padding:4px 6px;font-size:10px}.shortcut-badge{display:none}}
+
+/* Brand Logo Component */
+.brand-logo {
+  height: 42px;
+  width: auto;
+  max-width: 190px;
+  object-fit: contain;
+  display: block;
+}
+@media (max-width: 600px) {
+  .brand-logo {
+    height: 32px;
+    max-width: 140px;
+  }
+}
+
 
 
 

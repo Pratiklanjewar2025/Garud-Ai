@@ -123,3 +123,4 @@ curl -f http://127.0.0.1:4173/ready
    - Enforced in `infra/proxy.prod.conf`: HSTS (`max-age=31536000`), CSP (`frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, and `X-Frame-Options: DENY`.
 4. **Rate Limiting:**
    - Enforced at proxy level via `limit_req_zone` (30 requests/sec with burst buffer of 20).
+
