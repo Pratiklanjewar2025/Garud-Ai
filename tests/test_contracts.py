@@ -39,8 +39,22 @@ def test_fixture_schema(name, file, collection):
         validate(name, record)
 
 
+EXPECTED_SCHEMAS = {
+    "AIInvestigation", "AnalysisRun", "BehaviorEvent", "CampaignCluster", "CampaignDetails",
+    "Certificate", "CodeProfile", "CoverageMatrix", "CustodyChain", "DifferentialRun",
+    "Evidence", "ExplainableRisk", "Finding", "FindingReview", "Investigation",
+    "InvestigationComparison", "InvestigationQA", "InvestigationReport", "IOC", "Library",
+    "MalwareDNA", "MITREAttack", "NetworkObservation", "ReplayManifest", "RiskAssessment",
+    "RuntimeProfile", "SimilarSample", "StaticProfile", "ThreatFeedMatches", "ThreatFeedStatus",
+    "ThreatMemoryCommit", "ThreatMemoryMatches", "UIGraph", "UIState",
+}
+
+
 def test_all_schema_documents_are_valid():
-    assert len(list(SCHEMAS.glob("*.json"))) == 17
+    schema_files = {p.stem for p in SCHEMAS.glob("*.json")}
+    missing = EXPECTED_SCHEMAS - schema_files
+    assert not missing, f"Missing required contract schemas: {missing}"
+    assert len(schema_files) == len(EXPECTED_SCHEMAS), f"Expected {len(EXPECTED_SCHEMAS)} schemas, found {len(schema_files)}"
     for path in SCHEMAS.glob("*.json"):
         jsonschema.Draft202012Validator.check_schema(load(path))
 

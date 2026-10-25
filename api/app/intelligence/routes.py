@@ -570,27 +570,55 @@ def get_ai_insights(
     pkg = sample["package_name"] if sample and sample["package_name"] else "org.example.app"
     ver_name = meta.get("version_name", "1.0.0") if isinstance(meta, dict) else "1.0.0"
 
+    # Check if authoritative campaign risk assessment exists
+    existing_risk = conn.execute(
+        "SELECT score, severity FROM investigation_risk_scores WHERE investigation_id=%s ORDER BY created_at DESC LIMIT 1",
+        (row["id"],),
+    ).fetchone()
+
+    # Gather real extracted IOCs with threat intel cache enrichment
+    iocs_rows = conn.execute("SELECT * FROM iocs WHERE run_id=%s", (run_id,)).fetchall()
+    iocs = []
+    for r in iocs_rows:
+        enrich = conn.execute(
+            "SELECT verdict, threat_family, metadata FROM threat_intel_cache WHERE ioc_kind=%s AND canonical_value=%s",
+            (r["kind"], r["canonical_value"]),
+        ).fetchone()
+        item = dict(r)
+        item["enrichment"] = dict(enrich) if enrich else lookup_offline_indicator(r["kind"], r["canonical_value"])
+        iocs.append(item)
+
+    certs_rows = conn.execute("SELECT * FROM certificates WHERE run_id=%s", (run_id,)).fetchall()
+    certs = [dict(c) for c in certs_rows]
+
+    ui_states = conn.execute("SELECT * FROM ui_states WHERE run_id=%s", (run_id,)).fetchall()
+    ui_graph = {"states": [dict(s) for s in ui_states]} if ui_states else None
+
     attack_data = map_findings_to_attack(
         case_id=str(row["case_id"]),
         run_id=str(run_id),
         findings=findings,
         static_permissions=perms,
-        ui_graph=None,
+        ui_graph=ui_graph,
     )
 
-    risk_score, risk_severity, factors = calculate_deterministic_risk(
-        findings=findings,
-        iocs=[],
-        permissions=perms,
-        certificates=[],
-        ui_graph=None,
-    )
+    if existing_risk:
+        risk_score = int(existing_risk["score"])
+        risk_severity = existing_risk["severity"]
+    else:
+        risk_score, risk_severity, factors = calculate_deterministic_risk(
+            findings=findings,
+            iocs=iocs,
+            permissions=perms,
+            certificates=certs,
+            ui_graph=ui_graph,
+        )
 
     insights = generate_ai_insights(
         package_name=pkg,
         version_name=ver_name,
         findings=findings,
-        iocs=[],
+        iocs=iocs,
         attack_techniques=attack_data["techniques"],
         risk_score=risk_score,
         risk_severity=risk_severity,

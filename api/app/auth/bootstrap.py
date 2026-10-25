@@ -16,9 +16,13 @@ def main():
     hashed = hash_password(password)
     now = utcnow()
     with connection() as conn:
-        conn.execute("INSERT INTO users (id,email,password_hash,role,active,created_at,updated_at) VALUES (%s,%s,%s,'investigator',true,%s,%s)",
-                     (uuid4(), args.email.strip().lower(), hashed, now, now))
-    print("Investigator created")
+        conn.execute(
+            "INSERT INTO users (id,email,password_hash,role,active,created_at,updated_at) "
+            "VALUES (%s,%s,%s,'investigator',true,%s,%s) "
+            "ON CONFLICT (email) DO NOTHING",
+            (uuid4(), args.email.strip().lower(), hashed, now, now),
+        )
+    print("Investigator ready")
 
 
 if __name__ == "__main__":

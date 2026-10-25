@@ -284,6 +284,8 @@ export interface AIHypothesis {
 export interface AIInsightsView {
   model_used: string;
   is_llm_generated: boolean;
+  risk_score?: number;
+  risk_severity?: 'info' | 'low' | 'medium' | 'high' | 'critical';
   executive_summary: string;
   technical_summary: string;
   hypotheses: AIHypothesis[];

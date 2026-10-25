@@ -114,7 +114,7 @@ def _make_zip(files: list[tuple[str, bytes]]) -> bytes:
     return buf.getvalue()
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture(scope="function")
 def tenant_tokens():
     _, _, token_a = _bootstrap_account("tenant-a")
     _, _, token_b = _bootstrap_account("tenant-b")
@@ -156,14 +156,34 @@ def test_malicious_filename_and_traversal_rejected(tenant_tokens):
         "malware.exe",
         "script.sh",
         "trojan.apk.exe",
-        "apk_with_parentheses(1).apk",
+        "traversal/../escape.apk",
         "dot..dot.apk",
+        "nullbyte\x00.apk",
+        "a" * 150 + ".apk",
     ]
 
     for fname in bad_filenames:
         status, res = _upload_apk_multipart(valid_payload, fname, token)
         assert status == 422, f"Expected 422 for bad filename '{fname}', got {status}: {res}"
         assert res.get("code") in ("INVALID_FILENAME", "INVALID_SCHEMA"), f"Unexpected error code: {res}"
+
+
+def test_legitimate_browser_filenames_accepted(tenant_tokens):
+    """Verify that forensic APK filenames with spaces and duplicate parentheses are accepted safely."""
+    token, _ = tenant_tokens
+    valid_payload = _make_zip([("AndroidManifest.xml", b"manifest"), ("classes.dex", b"dex")])
+
+    legitimate_filenames = [
+        "sample (1).apk",
+        "Specimen 103.216.146.58 (2).apk",
+        "WEDDING INVITATION CARD (2).apk",
+        "Banking_Trojan-v2.1.apk",
+    ]
+
+    for fname in legitimate_filenames:
+        status, res = _upload_apk_multipart(valid_payload, fname, token)
+        assert status == 202, f"Expected 202 for legitimate filename '{fname}', got {status}: {res}"
+        assert "investigation_id" in res.get("data", {}), f"Missing investigation_id in response: {res}"
 
 
 def test_zip_slip_and_bomb_rejected(tenant_tokens):

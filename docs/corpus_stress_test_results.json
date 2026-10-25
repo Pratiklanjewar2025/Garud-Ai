@@ -1,0 +1,38 @@
+[
+  {
+    "filename": "c.apk",
+    "investigation_id": "bee523cd-0257-4563-a6e0-ea05f9e082d8",
+    "sha256": "2b63e1a3b80c7570023ce75013b73b711d1d9655be4ee67e924c5c838b1564b8",
+    "package_name": "Parsed",
+    "size_bytes": 1463251,
+    "elapsed_seconds": 11.09,
+    "status": "partial",
+    "findings_count": 1,
+    "risk_score": 0,
+    "risk_severity": "info"
+  },
+  {
+    "filename": "103.216.146.207 .apk",
+    "investigation_id": "48c3b9b1-db33-4677-9b89-b55b7923cf35",
+    "sha256": "b1ed40d14cdfd47f79f570c8789fff6a0e6ac7e088322c8e46f51c9eeb9af212",
+    "package_name": "Parsed",
+    "size_bytes": 3577170,
+    "elapsed_seconds": 92.93,
+    "status": "partial",
+    "findings_count": 4,
+    "risk_score": 24,
+    "risk_severity": "low"
+  },
+  {
+    "filename": "WEDDING INVITATION CARD.apk",
+    "investigation_id": "171cbd0b-14b8-448a-b3c0-6d3e0775d016",
+    "sha256": "44467e7021360984e46bfa10c4ed8b65ee6944e0a4c5d410116e950fd1033690",
+    "package_name": "Parsed",
+    "size_bytes": 6213870,
+    "elapsed_seconds": 19.72,
+    "status": "partial",
+    "findings_count": 3,
+    "risk_score": 0,
+    "risk_severity": "info"
+  }
+]

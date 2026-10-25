@@ -142,9 +142,13 @@ export default function CoreApp() {
 
   async function login(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
-    try { const response = await fetch('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
-      const body = await response.json(); if (!response.ok) throw new Error(body.message || 'Login failed');
-      keep(body.data); setPassword(''); setMessage('Signed in. Upload an authorized APK to begin.'); }
+    try { 
+      const response = await fetch('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
+      let body: any = {};
+      try { const text = await response.text(); body = text ? JSON.parse(text) : {}; } catch { body = {}; }
+      if (!response.ok) throw new Error(body.message || body.title || `Login failed (${response.status})`);
+      keep(body.data); setPassword(''); setMessage('Signed in. Upload an authorized APK to begin.'); 
+    }
     catch (caught) { setError(caught instanceof Error ? caught.message : 'Login failed'); } finally { setBusy(false); }
   }
   async function upload(event: React.FormEvent) {
