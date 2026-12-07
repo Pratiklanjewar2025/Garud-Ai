@@ -112,6 +112,13 @@ def process_code(self, run_id: str):
                 conn.execute("UPDATE analysis_stage_runs SET state=%s,coverage_status=%s,updated_at=%s WHERE run_id=%s AND stage='code'", (result["status"], "partial" if result["gaps"] else "complete", now, run_uuid))
                 conn.execute("UPDATE analysis_runs SET tool_versions=tool_versions || %s,updated_at=%s WHERE id=%s", (Jsonb(result["tool_versions"]), now, run_uuid))
                 event(conn, run["case_id"], run_uuid, "code", result["status"], payload={"finding_count": len(result["findings"]), "library_count": len(result["libraries"]), "gaps": result["gaps"][:5]})
+                conn.execute("INSERT INTO analysis_stage_runs (id,run_id,stage,state,retry_no,coverage_status,created_at,updated_at) VALUES (%s,%s,'enrichment','pending',0,'not_run',%s,%s) ON CONFLICT (run_id,stage,retry_no) DO NOTHING", (uuid4(), run_uuid, now, now))
+                event(conn, run["case_id"], run_uuid, "enrichment", "pending", "enrichment.queued")
+            try:
+                from workers.tasks.enrich import process_enrichment
+                process_enrichment.apply_async(args=[str(run_uuid)], task_id=f"enrich-{run_uuid}")
+            except Exception:
+                pass
             return result["status"]
         except Exception as exc:
             if transient(exc) and self.request.retries < self.max_retries:

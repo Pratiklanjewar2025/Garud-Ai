@@ -136,7 +136,11 @@ def process_static(self, run_id: str):
                 event(conn, run["case_id"], run_uuid, "static", result["status"], payload={"finding_count": min(len(result["findings"]), 200), "gaps": result["gaps"][:5]})
                 conn.execute("INSERT INTO analysis_stage_runs (id,run_id,stage,state,retry_no,coverage_status,created_at,updated_at) VALUES (%s,%s,'code','pending',0,'not_run',%s,%s) ON CONFLICT (run_id,stage,retry_no) DO NOTHING", (uuid4(), run_uuid, now, now))
                 event(conn, run["case_id"], run_uuid, "code", "pending", "code.queued")
-                event(conn, run["case_id"], run_uuid, "dynamic", "unsupported", payload={"reason": "Dynamic analysis is scheduled for Phase 04"})
+            try:
+                from workers.tasks.code import process_code
+                process_code.apply_async(args=[str(run_uuid)], task_id=f"code-{run_uuid}")
+            except Exception:
+                pass
             return result["status"]
         except Exception as exc:
             if transient(exc) and self.request.retries < self.max_retries:

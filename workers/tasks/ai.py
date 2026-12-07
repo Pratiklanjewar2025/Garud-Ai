@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
+from typing import Any
 from uuid import UUID, uuid4
 
 try:
@@ -40,6 +41,12 @@ def process_ai_investigation(self, run_id: str):
         if not run or run["investigation_status"] == "cancelled":
             return "cancelled-or-missing"
 
+        stage = conn.execute("SELECT state FROM analysis_stage_runs WHERE run_id=%s AND stage='ai_investigation'", (run_uuid,)).fetchone()
+        if stage and stage["state"] == "completed":
+            return "already-finished"
+        if stage and stage["state"] == "running" and self.request.retries == 0:
+            return "already-running"
+
         now = utcnow()
         conn.execute(
             """
@@ -53,11 +60,11 @@ def process_ai_investigation(self, run_id: str):
         )
         event(
             conn,
+            run["case_id"],
             run_uuid,
             "ai_investigation",
             "running",
-            85,
-            {"note": "Multi-agent cybersecurity investigation started"},
+            payload={"note": "Multi-agent cybersecurity investigation started"},
         )
         conn.commit()
 
@@ -123,17 +130,35 @@ def process_ai_investigation(self, run_id: str):
         )
         event(
             conn,
+            run["case_id"],
             run_uuid,
             "ai_investigation",
             "completed",
-            90,
-            {
+            payload={
                 "threat_actor": ai_result["threat_attribution"].get("threat_actor"),
                 "confidence_level": ai_result["threat_attribution"].get("confidence_level"),
                 "claims_count": len(ai_result["claims"]),
             },
         )
+
+        # Queue campaign correlation & explainable risk
+        conn.execute(
+            """
+            INSERT INTO analysis_stage_runs (
+                id, run_id, stage, state, retry_no, coverage_status, created_at, updated_at
+            ) VALUES (%s, %s, 'correlation', 'pending', 0, 'not_run', %s, %s)
+            ON CONFLICT (run_id, stage, retry_no) DO NOTHING;
+            """,
+            (uuid4(), run_uuid, now, now),
+        )
+        event(conn, run["case_id"], run_uuid, "correlation", "pending", "correlation.queued")
         conn.commit()
 
-        return "completed"
+    try:
+        from workers.tasks.correlate import process_correlation
+        process_correlation.apply_async(args=[str(run_uuid)], task_id=f"correlate-{run_uuid}")
+    except Exception:
+        pass
+
+    return "completed"
 

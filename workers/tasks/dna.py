@@ -34,6 +34,12 @@ def process_dna(self, run_id: str):
         if not run or run["investigation_status"] == "cancelled":
             return "cancelled-or-missing"
 
+        stage = conn.execute("SELECT state FROM analysis_stage_runs WHERE run_id=%s AND stage='dna'", (run_uuid,)).fetchone()
+        if stage and stage["state"] == "completed":
+            return "already-finished"
+        if stage and stage["state"] == "running" and self.request.retries == 0:
+            return "already-running"
+
         now = utcnow()
         conn.execute(
             """
@@ -167,5 +173,18 @@ def process_dna(self, run_id: str):
         )
         event(conn, run["case_id"], run_uuid, "dna", "completed")
 
-        return "completed"
+        # Queue AI Investigation now that DNA profile is persisted
+        conn.execute(
+            "INSERT INTO analysis_stage_runs (id,run_id,stage,state,retry_no,coverage_status,created_at,updated_at) VALUES (%s,%s,'ai_investigation','pending',0,'not_run',%s,%s) ON CONFLICT (run_id,stage,retry_no) DO NOTHING",
+            (uuid4(), run_uuid, now, now),
+        )
+        event(conn, run["case_id"], run_uuid, "ai_investigation", "pending", "ai_investigation.queued")
+
+    try:
+        from workers.tasks.ai import process_ai_investigation
+        process_ai_investigation.apply_async(args=[str(run_uuid)], task_id=f"ai-{run_uuid}")
+    except Exception:
+        pass
+
+    return "completed"
 

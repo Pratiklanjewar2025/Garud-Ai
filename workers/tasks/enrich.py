@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
+from typing import Any
 from uuid import UUID, uuid4
 
 from psycopg.types.json import Jsonb
@@ -58,6 +59,12 @@ def process_enrichment(self, run_id: str):
         if not run or run["investigation_status"] == "cancelled":
             return "cancelled-or-missing"
 
+        stage = conn.execute("SELECT state FROM analysis_stage_runs WHERE run_id=%s AND stage='enrichment'", (run_uuid,)).fetchone()
+        if stage and stage["state"] == "completed":
+            return "already-finished"
+        if stage and stage["state"] == "running" and self.request.retries == 0:
+            return "already-running"
+
         now = utcnow()
         conn.execute(
             "INSERT INTO analysis_stage_runs (id,run_id,stage,state,retry_no,coverage_status,created_at,updated_at) VALUES (%s,%s,'enrichment','running',0,'partial',%s,%s) ON CONFLICT (run_id,stage,retry_no) DO UPDATE SET state='running', updated_at=EXCLUDED.updated_at",
@@ -84,10 +91,14 @@ def process_enrichment(self, run_id: str):
 
         # 3. Fetch runtime network observations
         network_obs = conn.execute(
-            "SELECT id, destination_ip, protocol, destination_port, dns_name, timestamp, evidence_ids FROM network_observations WHERE run_id=%s",
+            "SELECT id, destination_ip, protocol, destination_port, dns_name, observed_at AS timestamp, evidence_id FROM network_observations WHERE run_id=%s",
             (run_uuid,),
         ).fetchall()
-        network_items = [dict(n) for n in network_obs]
+        network_items = []
+        for n in network_obs:
+            item = dict(n)
+            item["evidence_ids"] = [str(item["evidence_id"])] if item.get("evidence_id") else []
+            network_items.append(item)
 
         # 4. Extract & normalize IOCs
         iocs = extract_iocs_from_evidence(
@@ -153,10 +164,10 @@ def process_enrichment(self, run_id: str):
         )
 
         # 8. Save encrypted artifacts in MinIO
-        raw_iocs = json.dumps({"schema_version": "1.0.0", "iocs": iocs}, separators=(",", ":")).encode("utf-8")
+        raw_iocs = json.dumps(to_jsonable({"schema_version": "1.0.0", "iocs": iocs}), default=str, separators=(",", ":")).encode("utf-8")
         save_intel_artifact(conn, run, "ioc_matrix", raw_iocs, "application/json", {"generator": "garud_iocs/1.0.0"})
 
-        raw_attack = json.dumps(attack_data, separators=(",", ":")).encode("utf-8")
+        raw_attack = json.dumps(to_jsonable(attack_data), default=str, separators=(",", ":")).encode("utf-8")
         save_intel_artifact(conn, run, "mitre_attack", raw_attack, "application/json", {"generator": "garud_attack/1.0.0"})
 
         # Update stage status
@@ -173,6 +184,19 @@ def process_enrichment(self, run_id: str):
             payload={"iocs_count": len(iocs), "techniques_count": attack_data["techniques_count"]},
         )
 
+        # Queue Malware DNA extraction (which sequentially triggers AI Investigation)
+        conn.execute(
+            "INSERT INTO analysis_stage_runs (id,run_id,stage,state,retry_no,coverage_status,created_at,updated_at) VALUES (%s,%s,'dna','pending',0,'not_run',%s,%s) ON CONFLICT (run_id,stage,retry_no) DO NOTHING",
+            (uuid4(), run_uuid, now, now),
+        )
+        event(conn, run["case_id"], run_uuid, "dna", "pending", "dna.queued")
+
+    try:
+        from workers.tasks.dna import process_dna
+        process_dna.apply_async(args=[str(run_uuid)], task_id=f"dna-{run_uuid}")
+    except Exception:
+        pass
+
     return "enrichment-completed"
 
 
@@ -182,12 +206,20 @@ def process_report_generation(self, run_id: str, report_type: str = "executive",
     run_uuid = UUID(run_id)
     with connection() as conn:
         run = conn.execute(
-            "SELECT r.*, i.status AS investigation_status, i.title AS case_title, s.package_name, s.sha256 AS sample_sha256, s.id AS sample_id FROM analysis_runs r JOIN investigations i ON i.id=r.investigation_id JOIN apk_samples s ON s.id=r.sample_id WHERE r.id=%s FOR UPDATE OF r,i",
+            "SELECT r.*, i.status AS investigation_status, s.package_name, s.sha256 AS sample_sha256, s.id AS sample_id FROM analysis_runs r JOIN investigations i ON i.id=r.investigation_id JOIN apk_samples s ON s.id=r.sample_id WHERE r.id=%s FOR UPDATE OF r,i",
             (run_uuid,),
         ).fetchone()
 
-        if not run:
+        if not run or run["investigation_status"] == "cancelled":
             return "missing-run"
+
+        existing_rep = conn.execute(
+            "SELECT id FROM investigation_reports WHERE run_id=%s AND report_type=%s AND format=%s ORDER BY created_at DESC LIMIT 1",
+            (run_uuid, report_type, fmt),
+        ).fetchone()
+        stage = conn.execute("SELECT state FROM analysis_stage_runs WHERE run_id=%s AND stage='report'", (run_uuid,)).fetchone()
+        if existing_rep and stage and stage["state"] == "completed":
+            return str(existing_rep["id"])
 
         now = utcnow()
 
@@ -231,18 +263,33 @@ def process_report_generation(self, run_id: str, report_type: str = "executive",
             ui_graph=ui_graph,
         )
 
-        # 3. Calculate Deterministic Risk Score
-        risk_score, risk_severity, factors = calculate_deterministic_risk(
-            findings=findings,
-            iocs=iocs,
-            permissions=permissions,
-            certificates=[dict(c) for c in certs],
-            ui_graph=ui_graph,
-        )
+        # 3. Calculate Risk Score (Use authoritative score if already computed)
+        existing_risk = conn.execute(
+            "SELECT score, severity, factors FROM investigation_risk_scores WHERE investigation_id=%s ORDER BY created_at DESC LIMIT 1",
+            (run["investigation_id"],),
+        ).fetchone()
 
+        if existing_risk:
+            risk_score = int(existing_risk["score"])
+            risk_severity = existing_risk["severity"]
+            raw_factors = existing_risk["factors"]
+            factors = raw_factors if isinstance(raw_factors, list) else json.loads(raw_factors) if isinstance(raw_factors, str) else []
+        else:
+            risk_score, risk_severity, factors = calculate_deterministic_risk(
+                findings=findings,
+                iocs=iocs,
+                permissions=permissions,
+                certificates=[dict(c) for c in certs],
+                ui_graph=ui_graph,
+            )
+
+        has_runtime = conn.execute(
+            "SELECT 1 FROM runtime_results WHERE run_id=%s AND status='completed'",
+            (run_uuid,),
+        ).fetchone()
         limitations = [
             "Analysis executed within bounded isolated enclave.",
-            "Dynamic runner is offline (RUNNER_ENABLED=false); runtime telemetry unobserved.",
+            "Dynamic sandbox behavioral telemetry captured and correlated." if has_runtime else "Dynamic runner is offline (RUNNER_ENABLED=false); runtime telemetry unobserved.",
             "Risk score is deterministically computed from verified code findings, permissions, and threat feeds.",
         ]
 
@@ -323,8 +370,13 @@ def process_report_generation(self, run_id: str, report_type: str = "executive",
 
         save_intel_artifact(conn, run, f"report_{report_type}_{fmt}", raw_bytes, mime, {"report_id": str(report_id)})
 
-        # Update investigation status to scored / reported
-        conn.execute("UPDATE investigations SET status='reported', updated_at=%s WHERE id=%s", (now, run["investigation_id"]))
+        # Update stage, run, and investigation status
+        conn.execute(
+            "UPDATE analysis_stage_runs SET state='completed', coverage_status='complete', updated_at=%s WHERE run_id=%s AND stage='report'",
+            (now, run_uuid),
+        )
+        conn.execute("UPDATE analysis_runs SET status='completed', ended_at=%s, updated_at=%s WHERE id=%s", (now, now, run_uuid))
+        conn.execute("UPDATE investigations SET status='reported', coverage_status='complete', updated_at=%s WHERE id=%s", (now, run["investigation_id"]))
         event(conn, run["case_id"], run_uuid, "report", "completed", payload={"report_id": str(report_id), "risk_score": risk_score})
 
     return str(report_id)

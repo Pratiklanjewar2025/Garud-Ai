@@ -49,8 +49,9 @@ class AgentInvestigationState:
 
 
 def node_planner_orchestrator(state: AgentInvestigationState, conn: Any) -> None:
-    """Planner node: assesses analysis stage coverage, notes runner blind spots, and plans execution."""
+    """Planner node: assesses analysis stage coverage, notes runner telemetry, and plans execution."""
     tasks = [
+        "inspect_dynamic_runtime_behavior",
         "inspect_static_manifest_and_code",
         "retrieve_cyber_rag_intelligence",
         "evaluate_threat_actor_attribution",
@@ -58,14 +59,16 @@ def node_planner_orchestrator(state: AgentInvestigationState, conn: Any) -> None
         "synthesize_grounded_claims",
     ]
     execution_order = [
+        "dynamic_analysis_agent",
         "static_evidence_interpreter",
         "threat_retrieval_agent",
         "attribution_and_campaign_agent",
         "claim_validator_and_drafter",
     ]
 
+    has_runtime = conn.execute("SELECT 1 FROM runtime_results WHERE run_id = %s AND status = 'completed';", (state.run_id,)).fetchone()
     blind_spots: List[str] = []
-    if not RUNNER_ENABLED:
+    if not has_runtime and not RUNNER_ENABLED:
         blind_spots.append(
             "Runtime telemetry offline: dynamic behavior analysis runner is disabled (RUNNER_ENABLED=false). "
             "Attribution and claims strictly rely on static findings, certificates, and curated threat feeds."
@@ -76,6 +79,78 @@ def node_planner_orchestrator(state: AgentInvestigationState, conn: Any) -> None
         "execution_order": execution_order,
         "blind_spots": blind_spots,
     }
+
+
+def node_dynamic_analysis_agent(
+    state: AgentInvestigationState,
+    conn: Any,
+) -> None:
+    """Dynamic Analysis Agent: inspects sandbox execution trace, behavior events, and network PCAP telemetry."""
+    runtime_res = conn.execute(
+        "SELECT status, install_status, launch_status, coverage, tool_versions FROM runtime_results WHERE run_id = %s;",
+        (state.run_id,),
+    ).fetchone()
+
+    events = conn.execute(
+        "SELECT event_type, source, payload, evidence_id FROM behavior_events WHERE run_id = %s ORDER BY observed_at LIMIT 20;",
+        (state.run_id,),
+    ).fetchall()
+
+    net_rows = conn.execute(
+        "SELECT protocol, destination_ip, destination_port, dns_name, evidence_id FROM network_observations WHERE run_id = %s ORDER BY observed_at LIMIT 20;",
+        (state.run_id,),
+    ).fetchall()
+
+    evi_rows = conn.execute(
+        "SELECT id, kind FROM evidence_artifacts WHERE run_id = %s AND kind IN ('runtime_trace', 'runtime_logcat', 'runtime_pcap', 'runtime_screenshot');",
+        (state.run_id,),
+    ).fetchall()
+    evi_map = {r["kind"]: str(r["id"]) for r in evi_rows}
+
+    if runtime_res and runtime_res["status"] == "completed":
+        trace_evi = [evi_map["runtime_trace"]] if "runtime_trace" in evi_map else []
+        state.claims.append({
+            "claim_id": f"claim_dyn_exec_{uuid4().hex[:6]}",
+            "agent_node": "dynamic_analysis_agent",
+            "statement": f"Dynamic sandbox execution verified: APK installed ({runtime_res['install_status']}), main process launched ({runtime_res['launch_status']}), and sandbox isolation observed.",
+            "evidence_status": "factual",
+            "cited_evidence_ids": trace_evi,
+            "cited_finding_ids": [],
+        })
+
+    if net_rows:
+        pcap_evi = [evi_map["runtime_pcap"]] if "runtime_pcap" in evi_map else []
+        dns_names = list({r["dns_name"] for r in net_rows if r.get("dns_name")})
+        dest_ips = list({r["destination_ip"] for r in net_rows if r.get("destination_ip")})
+        summary_parts = []
+        if dns_names:
+            summary_parts.append(f"DNS queries to '{', '.join(dns_names[:2])}'")
+        if dest_ips:
+            summary_parts.append(f"remote endpoints ({', '.join(dest_ips[:2])})")
+        summary_str = " and ".join(summary_parts) or "outbound network traffic"
+
+        state.claims.append({
+            "claim_id": f"claim_dyn_net_{uuid4().hex[:6]}",
+            "agent_node": "dynamic_analysis_agent",
+            "statement": f"Dynamic network telemetry captured {len(net_rows)} network observation(s) during isolated execution: {summary_str}.",
+            "evidence_status": "factual",
+            "cited_evidence_ids": pcap_evi,
+            "cited_finding_ids": [],
+        })
+
+    api_events = [e for e in events if e["event_type"] == "api_trace"]
+    if api_events:
+        logcat_evi = [evi_map["runtime_logcat"]] if "runtime_logcat" in evi_map else ([evi_map["runtime_trace"]] if "runtime_trace" in evi_map else [])
+        apis_called = [e["payload"].get("api", "") for e in api_events if isinstance(e.get("payload"), dict) and e["payload"].get("api")]
+        api_summary = ", ".join(apis_called[:3]) if apis_called else "system reflection"
+        state.claims.append({
+            "claim_id": f"claim_dyn_api_{uuid4().hex[:6]}",
+            "agent_node": "dynamic_analysis_agent",
+            "statement": f"Runtime telemetry detected dynamic API reflection and monitored calls: {api_summary}.",
+            "evidence_status": "factual",
+            "cited_evidence_ids": logcat_evi,
+            "cited_finding_ids": [],
+        })
 
 
 def node_static_evidence_interpreter(
@@ -264,7 +339,8 @@ def node_attribution_and_campaign(
         "Generic permissions (e.g. INTERNET, READ_PHONE_STATE) and standard Android third-party libraries are excluded as attribution evidence.",
     ]
 
-    if not RUNNER_ENABLED:
+    has_runtime = conn.execute("SELECT 1 FROM runtime_results WHERE run_id = %s AND status = 'completed';", (state.run_id,)).fetchone()
+    if not has_runtime and not RUNNER_ENABLED:
         attribution_caveats.append(
             "Runtime telemetry was unavailable (RUNNER_ENABLED=false); attribution relies solely on static evidence and threat feeds."
         )
@@ -430,13 +506,16 @@ def execute_multi_agent_investigation(
     # Node 1: Planner Orchestrator
     node_planner_orchestrator(state, conn)
 
-    # Node 2: Static Evidence Interpreter
+    # Node 2: Dynamic Analysis Agent (First analysis agent in the pipeline)
+    node_dynamic_analysis_agent(state, conn)
+
+    # Node 3: Static Evidence Interpreter
     node_static_evidence_interpreter(state, manifest, findings, manifest_evidence_ids=manifest_evi_ids)
 
-    # Node 3: Threat Retrieval Agent
+    # Node 4: Threat Retrieval Agent
     node_threat_retrieval(state, conn, findings, iocs)
 
-    # Node 4: Attribution and Campaign Agent
+    # Node 5: Attribution and Campaign Agent
     node_attribution_and_campaign(state, conn, findings, iocs, dna)
 
     # Node 5: Validate Claims & Calculate Unsupported-Claim Rate

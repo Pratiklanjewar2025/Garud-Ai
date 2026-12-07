@@ -11,15 +11,57 @@ from workers.celery_app import app
 @app.task(name="garud.dispatch")
 def dispatch():
     with connection() as conn:
-        rows = conn.execute("SELECT id,run_id,event_type FROM outbox_events WHERE event_type IN ('intake.queued','static.queued','code.queued') AND published_at IS NULL ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED").fetchall()
+        event_types = [
+            "intake.queued",
+            "dynamic.queued",
+            "static.queued",
+            "code.queued",
+            "enrichment.queued",
+            "dna.queued",
+            "ai_investigation.queued",
+            "correlation.queued",
+            "report.queued",
+        ]
+        rows = conn.execute(
+            "SELECT id,run_id,event_type FROM outbox_events WHERE event_type = ANY(%s) AND published_at IS NULL ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED",
+            (event_types,),
+        ).fetchall()
         for row in rows:
-            if row["event_type"] == "intake.queued":
-                process_intake.apply_async(args=[str(row["run_id"])], task_id=f"intake-{row['run_id']}")
-            elif row["event_type"] == "static.queued":
-                process_static.apply_async(args=[str(row["run_id"])], task_id=f"static-{row['run_id']}")
-            else:
-                process_code.apply_async(args=[str(row["run_id"])], task_id=f"code-{row['run_id']}")
-            conn.execute("UPDATE outbox_events SET published_at=%s WHERE id=%s", (utcnow(), row["id"]))
+            etype = row["event_type"]
+            rid = str(row["run_id"])
+            dispatched = False
+            try:
+                if etype == "intake.queued":
+                    process_intake.apply_async(args=[rid], task_id=f"intake-{rid}")
+                    dispatched = True
+                elif etype == "dynamic.queued":
+                    process_dynamic.apply_async(args=[rid], task_id=f"dynamic-{rid}")
+                    dispatched = True
+                elif etype == "static.queued":
+                    process_static.apply_async(args=[rid], task_id=f"static-{rid}")
+                    dispatched = True
+                elif etype == "code.queued":
+                    process_code.apply_async(args=[rid], task_id=f"code-{rid}")
+                    dispatched = True
+                elif etype == "enrichment.queued":
+                    process_enrichment.apply_async(args=[rid], task_id=f"enrich-{rid}")
+                    dispatched = True
+                elif etype == "dna.queued":
+                    process_dna.apply_async(args=[rid], task_id=f"dna-{rid}")
+                    dispatched = True
+                elif etype == "ai_investigation.queued":
+                    process_ai_investigation.apply_async(args=[rid], task_id=f"ai-{rid}")
+                    dispatched = True
+                elif etype == "correlation.queued":
+                    process_correlation.apply_async(args=[rid], task_id=f"correlate-{rid}")
+                    dispatched = True
+                elif etype == "report.queued":
+                    process_report_generation.apply_async(args=[rid], task_id=f"report-{rid}")
+                    dispatched = True
+            except Exception:
+                dispatched = False
+            if dispatched:
+                conn.execute("UPDATE outbox_events SET published_at=%s WHERE id=%s", (utcnow(), row["id"]))
     return len(rows)
 
 
@@ -55,16 +97,22 @@ def process_intake(self, run_id: str):
         conn.execute("INSERT INTO evidence_artifacts (id,case_id,run_id,schema_version,kind,observation_kind,sha256,byte_length,mime,object_key,source_tool,tool_version,source_locator,chain_event_id,validation_result,created_at,updated_at) VALUES (%s,%s,%s,'1.0.0','apk_intake','static',%s,%s,'application/vnd.android.package-archive',%s,'garud-intake','1.0.0',%s,NULL,'verified',%s,%s) ON CONFLICT (run_id,kind) DO NOTHING",
                      (evidence_id, run["case_id"], run_uuid, run["sha256"], len(raw), run["object_key"], Jsonb({"sample_id": str(run["sample_id"])}), now, now))
         conn.execute("UPDATE analysis_stage_runs SET state='completed',coverage_status='complete',updated_at=%s WHERE run_id=%s AND stage='intake'", (now, run_uuid))
-        conn.execute("INSERT INTO analysis_stage_runs (id,run_id,stage,state,retry_no,coverage_status,created_at,updated_at) VALUES (%s,%s,'static','pending',0,'not_run',%s,%s) ON CONFLICT (run_id,stage,retry_no) DO NOTHING", (uuid4(), run_uuid, now, now))
-        conn.execute("UPDATE investigations SET status='static',coverage_status='partial',updated_at=%s WHERE id=%s", (now, run["investigation_id"]))
+        # First start the dynamic analysis agent in the pipeline
+        conn.execute("INSERT INTO analysis_stage_runs (id,run_id,stage,state,retry_no,coverage_status,created_at,updated_at) VALUES (%s,%s,'dynamic','pending',0,'not_run',%s,%s) ON CONFLICT (run_id,stage,retry_no) DO NOTHING", (uuid4(), run_uuid, now, now))
+        conn.execute("UPDATE investigations SET status='dynamic',coverage_status='partial',updated_at=%s WHERE id=%s", (now, run["investigation_id"]))
         event(conn, run["case_id"], run_uuid, "intake", "completed", payload={"sha256": run["sha256"]})
-        event(conn, run["case_id"], run_uuid, "static", "pending", "static.queued")
-    return "static-queued"
+        event(conn, run["case_id"], run_uuid, "dynamic", "pending", "dynamic.queued")
+    try:
+        from workers.tasks.dynamic import process_dynamic
+        process_dynamic.apply_async(args=[str(run_uuid)], task_id=f"dynamic-{run_uuid}")
+    except Exception:
+        pass
+    return "dynamic-queued"
 
 
+from workers.tasks.dynamic import dynamic_watchdog, process_dynamic  # noqa: E402 - register on the shared Celery app
 from workers.tasks.static import process_static  # noqa: E402 - register on the shared Celery app
 from workers.tasks.code import process_code  # noqa: E402 - register on the shared Celery app
-from workers.tasks.dynamic import dynamic_watchdog  # noqa: E402 - register on the shared Celery app
 from workers.tasks.explore import process_exploration  # noqa: E402 - register on the shared Celery app
 from workers.tasks.enrich import process_enrichment, process_report_generation  # noqa: E402 - register on the shared Celery app
 from workers.tasks.dna import process_dna  # noqa: E402 - register on the shared Celery app
