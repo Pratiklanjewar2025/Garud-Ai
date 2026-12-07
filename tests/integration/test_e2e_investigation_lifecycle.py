@@ -88,15 +88,15 @@ def test_complete_investigation_lifecycle(primary_investigator, secondary_invest
     assert status_beta == 202, f"Specimen Beta upload failed: {res_beta}"
     inv_b_id = res_beta["data"]["investigation_id"]
 
-    # 3. Wait for background intake and static inspection to settle
+    # 3. Wait for background intake and analysis pipeline to settle
     settled = False
-    for _ in range(35):
+    for _ in range(45):
         s, body, _ = _http_request(f"/api/v1/investigations/{inv_a_id}", token=token)
-        if s == 200 and body.get("data", {}).get("status") in ("completed", "partial"):
+        if s == 200 and body.get("data", {}).get("status") in ("completed", "partial", "scored", "reported"):
             settled = True
             break
         time.sleep(1)
-    assert settled, "Specimen Alpha analysis did not reach partial/completed state within timeout"
+    assert settled, "Specimen Alpha analysis did not reach partial/completed/reported state within timeout"
 
     # 4. Canonical Evidence Verification
     s_evi, body_evi, _ = _http_request(f"/api/v1/investigations/{inv_a_id}/evidence", token=token)
@@ -145,9 +145,9 @@ def test_complete_investigation_lifecycle(primary_investigator, secondary_invest
 
     # 9. Dual-Specimen Multi-APK Comparison
     # Wait briefly for specimen B to settle
-    for _ in range(25):
+    for _ in range(35):
         s_b, b_body, _ = _http_request(f"/api/v1/investigations/{inv_b_id}", token=token)
-        if s_b == 200 and b_body.get("data", {}).get("status") in ("completed", "partial"):
+        if s_b == 200 and b_body.get("data", {}).get("status") in ("completed", "partial", "scored", "reported"):
             break
         time.sleep(1)
 

@@ -41,6 +41,8 @@ services:
       POSTGRES_DB: garud
       POSTGRES_USER: garud
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: [CMD-SHELL, "pg_isready -U garud -d garud"]
@@ -50,7 +52,7 @@ services:
 
   redis:
     profiles: [core]
-    image: redis:7.4.5-alpine@sha256:bb186d083732f669da90be8b0f975a37812b15e913465bb14d845db72a4e3e08
+    image: redis:7-alpine@sha256:57e4255cc971b1c8d6f8a6ca283ac01bc3ecdd914273ef6bfaede87aaecd6541
     command: [redis-server, --appendonly, "yes", --requirepass, "${REDIS_PASSWORD:?Set REDIS_PASSWORD}"]
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
@@ -99,6 +101,7 @@ services:
 
   migrate:
     profiles: [core]
+    image: infra-api:latest
     build: {context: .., dockerfile: api/Dockerfile.core}
     command: [alembic, -c, db/alembic.ini, upgrade, head]
     environment:
@@ -109,6 +112,7 @@ services:
 
   api:
     profiles: [core]
+    image: infra-api:latest
     build: {context: .., dockerfile: api/Dockerfile.core}
     environment: &app_env
       DATABASE_URL: postgresql://garud:${POSTGRES_PASSWORD}@postgres:5432/garud
@@ -141,6 +145,7 @@ services:
 
   worker:
     profiles: [core]
+    image: infra-api:latest
     build: {context: .., dockerfile: api/Dockerfile.core}
     command: [celery, -A, workers.tasks.intake:app, worker, --loglevel=INFO, --concurrency=1]
     environment: *app_env
@@ -157,6 +162,7 @@ services:
 
   beat:
     profiles: [core]
+    image: infra-api:latest
     build: {context: .., dockerfile: api/Dockerfile.core}
     command: [celery, -A, workers.tasks.intake:app, beat, --loglevel=INFO, --schedule=/tmp/celerybeat-schedule]
     environment: *app_env
@@ -170,6 +176,7 @@ services:
 
   web:
     profiles: [core]
+    image: infra-web:latest
     build: {context: ../frontend, dockerfile: Dockerfile.core}
     read_only: true
     tmpfs: [/tmp]

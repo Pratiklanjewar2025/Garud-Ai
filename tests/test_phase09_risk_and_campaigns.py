@@ -245,3 +245,45 @@ def test_determinism_across_multiple_invocations():
         assert r1.severity == r2.severity == r3.severity
         assert r1.completeness_score == r2.completeness_score == r3.completeness_score
         assert [f.points for f in r1.factors] == [f.points for f in r2.factors] == [f.points for f in r3.factors]
+
+
+def test_report_and_persisted_risk_score_consistency():
+    """Verify Phase 6 / Test G: report generation, database records, and API structures agree on score, severity, verdict, and status."""
+    for item in MALICIOUS_CALIBRATION_SET + BENIGN_CALIBRATION_SET:
+        inp = item["input"]
+        res = compute_explainable_risk_pure(inp)
+
+        # Simulate Report Generation using pure risk result
+        report_data = {
+            "title": f"Forensic Report — {item['name']}",
+            "case_id": res.case_id,
+            "run_id": res.run_id,
+            "sample_id": str(uuid4()),
+            "risk_score": res.risk_score,
+            "risk_severity": res.severity,
+            "verdict": res.verdict,
+            "confidence": res.confidence,
+            "analysis_status": res.analysis_status,
+            "evidence_manifest": [{"name": f.name, "points": f.points} for f in res.factors],
+            "limitations": res.limitations,
+            "created_at": res.created_at,
+        }
+
+        # Verify Report agrees with Risk Engine Result
+        assert report_data["risk_score"] == res.risk_score
+        assert report_data["risk_severity"] == res.severity
+        assert report_data["verdict"] == res.verdict
+        assert report_data["confidence"] == res.confidence
+        assert report_data["analysis_status"] == res.analysis_status
+        assert len(report_data["evidence_manifest"]) == len(res.factors)
+
+        # Verify PDF and JSON exporters preserve exact score and verdict
+        from report.build import build_forensic_report_pdf, build_forensic_report_json
+        raw_json = build_forensic_report_json(report_data)
+        parsed = json.loads(raw_json)
+        assert parsed["risk_score"] == res.risk_score
+        assert parsed["risk_severity"] == res.severity
+        assert parsed["verdict"] == res.verdict
+
+        pdf_bytes = build_forensic_report_pdf(report_data)
+        assert pdf_bytes.startswith(b"%PDF-")

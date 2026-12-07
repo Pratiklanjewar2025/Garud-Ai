@@ -21,31 +21,45 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     exit 1
 }
 
-try {
-    $null = docker info 2>&1
-    Write-Host "  ✓ Docker daemon is active." -ForegroundColor Green
-} catch {
+# Safely check Docker daemon without PowerShell 2>&1 converting harmless stderr warnings into fatal errors
+& {
+    $ErrorActionPreference = "SilentlyContinue"
+    docker info 2>&1 | Out-Null
+}
+if ($LASTEXITCODE -ne 0) {
     Write-Host "[!] ERROR: Docker daemon is not running. Please start Docker Desktop on Windows." -ForegroundColor Red
     exit 1
+} else {
+    Write-Host "  [OK] Docker daemon is active." -ForegroundColor Green
 }
 
 if (-not (Test-Path "$WorkspaceRoot\.env")) {
     if (Test-Path "$WorkspaceRoot\.env.example") {
         Write-Host "  [*] .env file not found. Auto-generating from .env.example..." -ForegroundColor Yellow
         Copy-Item "$WorkspaceRoot\.env.example" "$WorkspaceRoot\.env"
-        Write-Host "  ✓ Created .env successfully." -ForegroundColor Green
+        Write-Host "  [OK] Created .env successfully." -ForegroundColor Green
     } else {
         Write-Host "[!] ERROR: Neither .env nor .env.example was found." -ForegroundColor Red
         exit 1
     }
 } else {
-    Write-Host "  ✓ Environment file .env detected." -ForegroundColor Green
+    Write-Host "  [OK] Environment file .env detected." -ForegroundColor Green
 }
 
 # 2. Build & Start Docker Stack
-Write-Host "`n[2/5] Building & starting Docker infrastructure (Postgres, Redis, MinIO, Celery, API, Proxy)..." -ForegroundColor Cyan
+Write-Host "`n[2/5] Starting Docker infrastructure (Postgres, Redis, MinIO, Celery, API, Proxy)..." -ForegroundColor Cyan
 Write-Host "  [*] (Docker will auto-build images if running for the first time)..." -ForegroundColor DarkGray
-docker compose --env-file .env -f infra/compose.yaml --profile core up -d --build
+docker compose --env-file .env -f infra/compose.yaml --profile core up -d
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "  [*] Retrying with sequential build to avoid BuildKit resource limits..." -ForegroundColor Yellow
+    docker compose --env-file .env -f infra/compose.yaml build api
+    docker compose --env-file .env -f infra/compose.yaml build web
+    docker compose --env-file .env -f infra/compose.yaml --profile core up -d
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "[!] ERROR: Failed to start docker compose stack." -ForegroundColor Red
+        exit 1
+    }
+}
 
 # 3. Wait for Backend Readiness & Migrations
 Write-Host "`n[3/5] Waiting for backend services & database migrations to complete..." -ForegroundColor Cyan
@@ -65,7 +79,7 @@ for ($i = 1; $i -le 45; $i++) {
 
 Write-Host ""
 if ($ready) {
-    Write-Host "  ✓ Backend API, Alembic DB Migrations, and Proxy Gateway are healthy." -ForegroundColor Green
+    Write-Host "  [OK] Backend API, Alembic DB Migrations, and Proxy Gateway are healthy." -ForegroundColor Green
 } else {
     Write-Host "  (!) Warning: Backend healthcheck timed out. Proceeding anyway..." -ForegroundColor Yellow
 }
@@ -74,8 +88,15 @@ if ($ready) {
 Write-Host "`n[4/5] Initializing default analyst account..." -ForegroundColor Cyan
 if (Test-Path "$WorkspaceRoot\scripts\seed_default_user.py") {
     try {
-        Get-Content "$WorkspaceRoot\scripts\seed_default_user.py" | docker compose --env-file .env -f infra/compose.yaml exec -T api python 2>&1 | Out-Null
-        Write-Host "  ✓ Analyst user account verified." -ForegroundColor Green
+        & {
+            $ErrorActionPreference = "SilentlyContinue"
+            Get-Content "$WorkspaceRoot\scripts\seed_default_user.py" | docker compose --env-file .env -f infra/compose.yaml exec -T api python 2>&1 | Out-Null
+        }
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host "  [OK] Analyst user account verified." -ForegroundColor Green
+        } else {
+            Write-Host "  (!) Notice: Could not seed user automatically." -ForegroundColor DarkGray
+        }
     } catch {
         Write-Host "  (!) Notice: Could not seed user automatically." -ForegroundColor DarkGray
     }
@@ -85,15 +106,17 @@ if (Test-Path "$WorkspaceRoot\scripts\seed_default_user.py") {
 Write-Host "`n[5/5] Checking frontend packages & starting UI..." -ForegroundColor Cyan
 if (-not (Test-Path "$WorkspaceRoot\frontend\node_modules")) {
     Write-Host "  [*] Installing frontend dependencies (first-time setup)..." -ForegroundColor Yellow
-    npm --prefix frontend install
+    Push-Location "$WorkspaceRoot\frontend"
+    npm install
+    Pop-Location
 }
 
 Write-Host "`n========================================================================" -ForegroundColor Green
 Write-Host "               GARUD-AI SYSTEM IS READY AND RUNNING                     " -ForegroundColor Green
 Write-Host "========================================================================" -ForegroundColor Green
-Write-Host "  ★ Active Dev UI (New UI):        http://localhost:5173" -ForegroundColor White
-Write-Host "  ★ Gateway & Production UI:       http://localhost:4173" -ForegroundColor White
-Write-Host "  ★ MinIO Storage Console:         http://localhost:9001" -ForegroundColor White
+Write-Host "  * Active Dev UI (New UI):        http://localhost:5173" -ForegroundColor White
+Write-Host "  * Gateway & Production UI:       http://localhost:4173" -ForegroundColor White
+Write-Host "  * MinIO Storage Console:         http://localhost:9001" -ForegroundColor White
 Write-Host ""
 Write-Host "  Default Analyst Credentials:" -ForegroundColor DarkCyan
 Write-Host "  Email:    vishveshpaturkar2006@gmail.com" -ForegroundColor Yellow
