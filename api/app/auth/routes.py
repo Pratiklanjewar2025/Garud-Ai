@@ -39,6 +39,7 @@ def login(body: Login, request: Request, conn=Depends(get_db)):
     conn.execute("INSERT INTO auth_sessions (id,user_id,refresh_hash,access_jti,created_at,expires_at,last_used_at) VALUES (%s,%s,%s,%s,%s,%s,%s)",
                  (session_id, user["id"], token_hash(refresh), jti, now, now + timedelta(days=REFRESH_DAYS), now))
     audit(conn, user["id"], None, "auth.login", "auth_session", session_id)
+    conn.commit()
     return envelope(request, {"access_token": access, "refresh_token": refresh, "token_type": "bearer", "expires_in": 900,
                               "user": {"id": str(user["id"]), "email": user["email"], "role": "investigator"}})
 
@@ -55,6 +56,7 @@ def refresh(body: Refresh, request: Request, conn=Depends(get_db)):
     conn.execute("UPDATE auth_sessions SET refresh_hash=%s,access_jti=%s,last_used_at=%s WHERE id=%s",
                  (token_hash(new_refresh), jti, utcnow(), row["id"]))
     audit(conn, row["user_id"], None, "auth.refresh", "auth_session", row["id"])
+    conn.commit()
     return envelope(request, {"access_token": access, "refresh_token": new_refresh, "token_type": "bearer", "expires_in": 900})
 
 
@@ -62,6 +64,7 @@ def refresh(body: Refresh, request: Request, conn=Depends(get_db)):
 def logout(request: Request, user=Depends(current_user), conn=Depends(get_db)):
     conn.execute("UPDATE auth_sessions SET revoked_at=%s WHERE id=%s", (utcnow(), user["session_id"]))
     audit(conn, user["id"], None, "auth.logout", "auth_session", user["session_id"])
+    conn.commit()
     return envelope(request, {"revoked": True})
 
 

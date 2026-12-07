@@ -202,11 +202,14 @@ def investigations(
         SELECT i.*, s.sha256 as sample_sha256, s.size as sample_size_bytes, c.title as case_title,
                sr.metadata->>'package_name' as package_name,
                sr.metadata->>'version_name' as version_name,
-               sr.metadata->>'label' as label
+               sr.metadata->>'label' as label,
+               irs.score as risk_score,
+               irs.severity as risk_severity
         FROM investigations i
         JOIN cases c ON c.id = i.case_id
         LEFT JOIN apk_samples s ON s.id = i.sample_id
         LEFT JOIN static_results sr ON sr.run_id = i.latest_run_id
+        LEFT JOIN investigation_risk_scores irs ON irs.investigation_id = i.id
         WHERE c.owner_id = %s
     """
     params = [user["id"]]
@@ -241,6 +244,9 @@ def investigations(
         d["package_name"] = row.get("package_name")
         d["version_name"] = row.get("version_name")
         d["label"] = row.get("label")
+        is_done = row.get("status") in ("completed", "scored", "reported") or row.get("coverage_status") == "complete"
+        d["risk_score"] = row.get("risk_score") if is_done else None
+        d["risk_severity"] = row.get("risk_severity") if is_done else None
         return d
 
     data = [_fmt(row) for row in rows[:limit]]
@@ -250,7 +256,34 @@ def investigations(
 
 @router.get("/investigations/{investigation_id}")
 def investigation(investigation_id: UUID, request: Request, user=Depends(current_user), conn=Depends(get_db)):
-    return envelope(request, as_investigation(owned_investigation(conn, user["id"], investigation_id)))
+    query = """
+        SELECT i.*, s.sha256 as sample_sha256, s.size as sample_size_bytes, c.title as case_title,
+               sr.metadata->>'package_name' as package_name,
+               sr.metadata->>'version_name' as version_name,
+               sr.metadata->>'label' as label,
+               irs.score as risk_score,
+               irs.severity as risk_severity
+        FROM investigations i
+        JOIN cases c ON c.id = i.case_id
+        LEFT JOIN apk_samples s ON s.id = i.sample_id
+        LEFT JOIN static_results sr ON sr.run_id = i.latest_run_id
+        LEFT JOIN investigation_risk_scores irs ON irs.investigation_id = i.id
+        WHERE i.id = %s AND c.owner_id = %s
+    """
+    row = conn.execute(query, (investigation_id, user["id"])).fetchone()
+    if not row:
+        raise Problem(404, "NOT_FOUND", "Investigation not found")
+    d = as_investigation(row)
+    d["sample_sha256"] = row.get("sample_sha256")
+    d["sample_size_bytes"] = row.get("sample_size_bytes")
+    d["case_title"] = row.get("case_title")
+    d["package_name"] = row.get("package_name")
+    d["version_name"] = row.get("version_name")
+    d["label"] = row.get("label")
+    is_done = row.get("status") in ("completed", "scored", "reported") or row.get("coverage_status") == "complete"
+    d["risk_score"] = row.get("risk_score") if is_done else None
+    d["risk_severity"] = row.get("risk_severity") if is_done else None
+    return envelope(request, d)
 
 
 @router.post("/investigations/{investigation_id}/cancel")

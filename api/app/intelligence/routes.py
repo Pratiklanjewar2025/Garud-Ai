@@ -304,18 +304,33 @@ def generate_report(
         ui_graph=ui_graph,
     )
 
-    # 5. Calculate Deterministic Risk Score
-    risk_score, risk_severity, factors = calculate_deterministic_risk(
-        findings=findings,
-        iocs=iocs,
-        permissions=perms,
-        certificates=[dict(c) for c in certs],
-        ui_graph=ui_graph,
-    )
+    # 5. Calculate Deterministic Risk Score (Prefer authoritative stored score)
+    existing_risk = conn.execute(
+        "SELECT score, severity, factors FROM investigation_risk_scores WHERE investigation_id=%s ORDER BY created_at DESC LIMIT 1",
+        (row["id"],),
+    ).fetchone()
 
+    if existing_risk:
+        risk_score = int(existing_risk["score"])
+        risk_severity = existing_risk["severity"]
+        raw_factors = existing_risk["factors"]
+        factors = raw_factors if isinstance(raw_factors, list) else json.loads(raw_factors) if isinstance(raw_factors, str) else []
+    else:
+        risk_score, risk_severity, factors = calculate_deterministic_risk(
+            findings=findings,
+            iocs=iocs,
+            permissions=perms,
+            certificates=[dict(c) for c in certs],
+            ui_graph=ui_graph,
+        )
+
+    has_runtime = conn.execute(
+        "SELECT 1 FROM runtime_results WHERE run_id=%s AND status='completed'",
+        (run_id,),
+    ).fetchone()
     limitations = [
         "Analysis executed within bounded offline enclave.",
-        "Dynamic runner is offline (RUNNER_ENABLED=false); runtime telemetry unobserved.",
+        "Dynamic sandbox behavioral telemetry captured and correlated." if has_runtime else "Dynamic runner is offline (RUNNER_ENABLED=false); runtime telemetry unobserved.",
         "Risk score computed deterministically from verified findings and threat feeds.",
     ]
 
@@ -407,6 +422,44 @@ def generate_report(
     audit(conn, user["id"], row["case_id"], "report.create", "investigation_report", report_id)
 
     return envelope(request, report_data)
+
+
+@router.get("/reports")
+def list_all_reports(
+    request: Request,
+    user=Depends(current_user),
+    conn=Depends(get_db),
+):
+    reports = conn.execute(
+        """
+        SELECT r.id, r.case_id, r.run_id, r.sample_id, r.schema_version, r.report_type,
+               r.format, r.title, r.risk_score, r.risk_severity, r.summary,
+               r.executive_summary, r.ai_insights, r.attack_matrix, r.ioc_summary,
+               r.limitations, r.evidence_manifest, r.created_at,
+               i.id as investigation_id, c.case_no, s.package_name
+        FROM investigation_reports r
+        JOIN cases c ON c.id = r.case_id
+        LEFT JOIN investigations i ON i.case_id = c.id
+        LEFT JOIN apk_samples s ON s.id = r.sample_id
+        WHERE c.owner_id = %s
+        ORDER BY r.created_at DESC
+        """,
+        (user["id"],),
+    ).fetchall()
+
+    formatted = []
+    for r in reports:
+        item = dict(r)
+        item["id"] = str(item["id"])
+        item["case_id"] = str(item["case_id"])
+        item["run_id"] = str(item["run_id"])
+        item["sample_id"] = str(item["sample_id"])
+        if item.get("investigation_id"):
+            item["investigation_id"] = str(item["investigation_id"])
+        item["created_at"] = item["created_at"].isoformat() if hasattr(item["created_at"], "isoformat") else str(item["created_at"])
+        formatted.append(item)
+
+    return envelope(request, formatted)
 
 
 @router.get("/investigations/{investigation_id}/reports")
@@ -605,7 +658,7 @@ def get_ai_insights(
     if existing_risk:
         risk_score = int(existing_risk["score"])
         risk_severity = existing_risk["severity"]
-    else:
+    elif row.get("status") in ("completed", "scored", "reported") or row.get("coverage_status") == "complete":
         risk_score, risk_severity, factors = calculate_deterministic_risk(
             findings=findings,
             iocs=iocs,
@@ -613,6 +666,10 @@ def get_ai_insights(
             certificates=certs,
             ui_graph=ui_graph,
         )
+    else:
+        # Pipeline is still actively analyzing specimen; do NOT expose incomplete/partial score
+        risk_score = None
+        risk_severity = "evaluating"
 
     insights = generate_ai_insights(
         package_name=pkg,
@@ -620,9 +677,9 @@ def get_ai_insights(
         findings=findings,
         iocs=iocs,
         attack_techniques=attack_data["techniques"],
-        risk_score=risk_score,
-        risk_severity=risk_severity,
-        limitations=["Live preview computed on-the-fly; full report generation stores immutable artifact."],
+        risk_score=risk_score if risk_score is not None else 0,
+        risk_severity=risk_severity if risk_severity is not None else "evaluating",
+        limitations=["Live analysis in progress; authoritative risk score will be sealed upon completion."] if risk_score is None else ["Live preview computed on-the-fly; full report generation stores immutable artifact."],
     )
     insights["risk_score"] = risk_score
     insights["risk_severity"] = risk_severity

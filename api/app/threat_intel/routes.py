@@ -77,6 +77,52 @@ def trigger_threat_feed_sync(
     return envelope(request, stats)
 
 
+@router.get("/threat-feeds/indicators")
+def list_threat_indicators(
+    request: Request,
+    limit: int = 50,
+    provider: Optional[str] = None,
+    indicator_type: Optional[str] = None,
+    user=Depends(current_user),
+    conn=Depends(get_db),
+):
+    """Query live threat intelligence indicators from threat feed cache."""
+    rate_limit(f"feed_indicators:{user['id']}", 60, 60)
+    clauses = []
+    params: List[Any] = []
+    if provider:
+        clauses.append("provider = %s")
+        params.append(provider)
+    if indicator_type:
+        clauses.append("indicator_type = %s")
+        params.append(indicator_type)
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    params.append(min(limit, 100))
+
+    rows = conn.execute(
+        f"""
+        SELECT id, provider, indicator_type, indicator_value, threat_family, threat_type,
+               severity, confidence, tags, first_seen, last_seen, created_at
+        FROM threat_feed_indicators
+        {where_sql}
+        ORDER BY last_seen DESC
+        LIMIT %s
+        """,
+        params,
+    ).fetchall()
+
+    results = []
+    for r in rows:
+        d = dict(r)
+        d["id"] = str(d["id"])
+        d["confidence"] = float(d["confidence"]) if d.get("confidence") is not None else 0.90
+        d["first_seen"] = d["first_seen"].isoformat() if hasattr(d.get("first_seen"), "isoformat") else str(d.get("first_seen"))
+        d["last_seen"] = d["last_seen"].isoformat() if hasattr(d.get("last_seen"), "isoformat") else str(d.get("last_seen"))
+        d["created_at"] = d["created_at"].isoformat() if hasattr(d.get("created_at"), "isoformat") else str(d.get("created_at"))
+        results.append(d)
+    return envelope(request, results)
+
+
 @router.get("/investigations/{investigation_id}/threat-feed-matches")
 def get_investigation_threat_feed_matches(
     investigation_id: UUID,
