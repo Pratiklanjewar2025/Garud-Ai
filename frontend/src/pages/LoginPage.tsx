@@ -9,7 +9,7 @@ export function LoginPage() {
   const { navigate } = useRouter();
 
   const [email, setEmail] = useState('vishveshpaturkar2006@gmail.com');
-  const [password, setPassword] = useState('');
+  const [password, setPassword] = useState('Password123!');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -25,9 +25,15 @@ export function LoginPage() {
     }
   };
 
-  const handleQuickDemoAccess = () => {
-    // Allows immediate access to explore the complete platform in investigator mode
-    navigate('/dashboard');
+  const handleQuickDemoAccess = async () => {
+    // Automatically authenticate with default investigator credentials
+    setLoginError(null);
+    const success = await login('vishveshpaturkar2006@gmail.com', 'Password123!');
+    if (success) {
+      navigate('/dashboard');
+    } else {
+      setLoginError('Demo login failed. Ensure backend services are running.');
+    }
   };
 
   return (

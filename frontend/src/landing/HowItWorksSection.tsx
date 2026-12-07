@@ -23,11 +23,11 @@ const PIPELINE_STEPS: PipelineStep[] = [
   {
     step: 'STEP 02',
     number: 2,
-    title: 'Static & Structural Extraction',
-    shortDesc: 'Decompilation & Lineage Audit',
-    detail: 'Parallel static decompilation via JADX & Androguard; manifest dissection, permission graph mapping, native ELF analysis, and signing certificate validation.',
-    icon: '🔍',
-    badge: 'JADX · ANDROGUARD',
+    title: 'Dynamic Sandbox & Static Extraction',
+    shortDesc: 'Runtime Telemetry & DEX Lineage',
+    detail: 'Autonomous dynamic analysis agent captures runtime network PCAP, API reflections, and logcat telemetry in an isolated sandbox, followed by parallel static decompilation via JADX & Androguard.',
+    icon: '⚡',
+    badge: 'DYNAMIC SANDBOX · JADX',
   },
   {
     step: 'STEP 03',

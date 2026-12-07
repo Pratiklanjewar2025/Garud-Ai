@@ -1,11 +1,13 @@
 import React, { useState, useRef } from 'react';
 import { useCase } from '../context/CaseContext';
+import { useAuth } from '../context/AuthContext';
 import { useRouter } from '../routing/Router';
 import { AppLayout } from '../components/layout/AppLayout';
 import { AndroidIcon, ShieldCheckIcon } from '../components/common/CyberIcons';
 
 export function NewCasePage() {
   const { uploadApk, busy, error, message } = useCase();
+  const { isAuthenticated, login } = useAuth();
   const { navigate } = useRouter();
 
   const [title, setTitle] = useState('');
@@ -54,6 +56,14 @@ export function NewCasePage() {
     }
     setLocalError(null);
     try {
+      if (!isAuthenticated) {
+        const ok = await login('vishveshpaturkar2006@gmail.com', 'Password123!');
+        if (!ok) {
+          setLocalError('Authentication required. Please sign in to submit investigations.');
+          navigate('/login');
+          return;
+        }
+      }
       const newCaseId = await uploadApk(file, title);
       navigate(`/cases/${newCaseId}`);
     } catch (err) {

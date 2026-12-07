@@ -127,7 +127,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error(body.message || body.title || `Request failed (${response.status})`);
     }
 
-    if (init.headers && 'Accept' in init.headers && (init.headers as Record<string, string>).Accept === 'application/octet-stream') {
+    const cType = response.headers.get('content-type') || '';
+    if (
+      (init.headers && 'Accept' in init.headers && (
+        (init.headers as Record<string, string>).Accept === 'application/octet-stream' ||
+        (init.headers as Record<string, string>).Accept === 'application/pdf'
+      )) ||
+      cType.includes('application/pdf') ||
+      cType.includes('application/octet-stream') ||
+      cType.includes('application/zip')
+    ) {
       return (await response.blob()) as unknown as T;
     }
 

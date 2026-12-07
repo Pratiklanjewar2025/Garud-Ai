@@ -987,6 +987,8 @@ export interface InvestigationListItem {
   package_name?: string;
   version_name?: string;
   label?: string;
+  risk_score?: number | null;
+  risk_severity?: string | null;
 }
 
 export interface Envelope<T> { data: T; meta: { trace_id: string } }

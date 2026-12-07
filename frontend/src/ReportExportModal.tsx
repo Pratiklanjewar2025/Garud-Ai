@@ -51,14 +51,15 @@ export const ReportExportModal: React.FC<ReportExportModalProps> = ({
   const handleDownload = () => {
     if (!generatedReport) return;
     const downloadUrl = `/api/v1/reports/${generatedReport.id}/download?format=${format}`;
-    const link = document.createElement('a');
-    link.href = downloadUrl;
-    link.setAttribute('download', `GARUD-AI-Report-${packageName}-${generatedReport.id.slice(0, 8)}.${format === 'markdown' ? 'md' : format}`);
-    // Attach authorization bearer header via fetch blob if needed, or window.open
     fetch(downloadUrl, {
       headers: { Authorization: `Bearer ${token}` },
     })
-      .then((res) => res.blob())
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        return res.blob();
+      })
       .then((blob) => {
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');

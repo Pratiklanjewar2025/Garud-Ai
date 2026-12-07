@@ -4,6 +4,7 @@ import { apiGet, type EvidencePublic, type Finding, type Investigation, type Obs
 import './design/tokens.css';
 import './style.css';
 import './styles/cyber-theme.css';
+import './core.css';
 import { RouterProvider } from './routing/Router';
 import { AuthProvider } from './context/AuthContext';
 import { CaseProvider } from './context/CaseContext';

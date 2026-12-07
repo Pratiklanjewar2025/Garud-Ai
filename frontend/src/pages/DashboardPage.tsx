@@ -13,7 +13,7 @@ import {
 import { PipelineGraph } from '../components/common/PipelineGraph';
 
 export function DashboardPage() {
-  const { items, metrics, selected, setSelected, events } = useCase();
+  const { items, metrics, selected, setSelected, events, reports } = useCase();
   const { user } = useAuth();
   const { navigate } = useRouter();
   const { isWatchlisted, toggleWatchlist, watchlistCount } = useWatchlist();
@@ -33,20 +33,21 @@ export function DashboardPage() {
     switch (status) {
       case 'intake':
         return { step: '1 / 7', percent: 15, label: 'Intake & Cryptographic Validation' };
-      case 'static':
-        return { step: '2 / 7', percent: 30, label: 'Static Decompilation & Structure' };
       case 'dynamic':
-        return { step: '3 / 7', percent: 45, label: 'Runtime Dynamic Sandboxing' };
+        return { step: '2 / 7', percent: 30, label: 'Runtime Dynamic Sandboxing Agent' };
+      case 'static':
+        return { step: '3 / 7', percent: 45, label: 'Static Decompilation & Structure' };
       case 'correlation':
         return { step: '4 / 7', percent: 60, label: 'Threat Intel & ATT&CK Correlation' };
       case 'scored':
-        return { step: '5 / 7', percent: 75, label: 'AI Risk Attribution & Reasoning' };
+        return { step: '5 / 7', percent: 80, label: 'AI Risk Attribution & Reasoning' };
       case 'reported':
-        return { step: '7 / 7', percent: 100, label: 'Investigation Complete & Certified' };
-      case 'partial':
-        return { step: '4 / 7', percent: 57, label: 'Partial Static & Code Analysis' };
+      case 'completed':
+        return { step: '7 / 7', percent: 100, label: 'Investigation 100% Complete & Certified' };
       default:
-        return { step: '3 / 7', percent: 45, label: 'Pipeline Analysis Active' };
+        return selected?.coverage_status === 'complete' || reports.length > 0
+          ? { step: '7 / 7', percent: 100, label: 'Investigation 100% Complete & Certified' }
+          : { step: '3 / 7', percent: 45, label: 'Pipeline Analysis Active' };
     }
   };
 

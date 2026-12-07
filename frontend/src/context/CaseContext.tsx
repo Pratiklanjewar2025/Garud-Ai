@@ -511,13 +511,15 @@ export function CaseProvider({ children }: { children: ReactNode }) {
   // 5. Dynamic live metrics computed from database
   const metrics: CaseMetrics = {
     totalInvestigations: items.length,
-    malwareIdentified: items.filter(
-      (c) => c.status === 'reported' || c.status === 'scored' || c.coverage_status === 'partial'
-    ).length,
+    malwareIdentified: items.filter((c: any) => {
+      const sev = (c.risk_severity || '').toLowerCase();
+      const score = typeof c.risk_score === 'number' ? c.risk_score : null;
+      return sev === 'high' || sev === 'critical' || (score !== null && score >= 65);
+    }).length,
     activeCases: items.filter(
       (c) => c.status === 'queued' || c.status === 'intake' || c.status === 'static' || c.status === 'dynamic' || c.status === 'correlation'
     ).length,
-    reportsGenerated: reports.length || items.filter((c) => c.status === 'reported').length,
+    reportsGenerated: reports.length || items.filter((c) => (c.status as string) === 'reported' || (c.status as string) === 'completed' || (c.status as string) === 'scored').length,
   };
 
   return (

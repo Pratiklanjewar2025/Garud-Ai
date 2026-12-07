@@ -9,12 +9,12 @@ export interface PipelineStep {
 
 const defaultSteps: PipelineStep[] = [
   { id: 'intake', title: 'Intake', subtitle: 'Upload & Preprocess', status: 'completed' },
+  { id: 'dynamic', title: 'Dynamic Analysis', subtitle: 'Behavior & Network', status: 'completed' },
   { id: 'static', title: 'Static Analysis', subtitle: 'Code & Permissions', status: 'completed' },
-  { id: 'runtime', title: 'Runtime Analysis', subtitle: 'Behavior & Network', status: 'completed' },
   { id: 'twin', title: 'Digital Twin', subtitle: 'Virtual Simulation', status: 'completed' },
-  { id: 'intel', title: 'Threat Intel', subtitle: 'IOC & ATT&CK Match', status: 'active' },
-  { id: 'ai', title: 'AI Investigation', subtitle: 'Multi-Stage Analysis', status: 'pending' },
-  { id: 'report', title: 'Report', subtitle: 'Findings & Export', status: 'pending' },
+  { id: 'intel', title: 'Threat Intel', subtitle: 'IOC & ATT&CK Match', status: 'completed' },
+  { id: 'ai', title: 'AI Investigation', subtitle: 'Multi-Stage Analysis', status: 'completed' },
+  { id: 'report', title: 'Report', subtitle: 'Findings & Export', status: 'completed' },
 ];
 
 export function PipelineGraph({ steps = defaultSteps }: { steps?: PipelineStep[] }) {

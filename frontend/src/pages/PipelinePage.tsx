@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { AppLayout } from '../components/layout/AppLayout';
 import { PipelineGraph } from '../components/common/PipelineGraph';
+import { useCase } from '../context/CaseContext';
 
 export function PipelinePage() {
+  const { metrics, items } = useCase();
   const [selectedStage, setSelectedStage] = useState(0);
 
   const stages = [
@@ -12,7 +14,15 @@ export function PipelinePage() {
       status: 'Operational',
       latency: '1.2s avg',
       desc: 'Validates zip boundary format, computes cryptographic hashes, extracts manifest, encrypts specimen with AES-256, and provisions tamper-evident chain of custody records.',
-      metrics: ['26,412 APKs Processed', '100% Hash Integrity', 'AES-256 Storage'],
+      metrics: [`${metrics.totalInvestigations} Specimens Registered`, '100% Hash Integrity', 'AES-256 Storage'],
+    },
+    {
+      name: 'Dynamic Analysis & Sandboxing Agent',
+      tool: 'GARUD-AI Dynamic Sandbox Agent + Android Runtime Micro-VM',
+      status: 'Operational (Active Agent)',
+      latency: '2.5s avg',
+      desc: 'Executes specimen within isolated sandbox boundary. Captures network traffic (PCAP), API call traces, dynamic reflection triggers, file system modifications, and logcat output.',
+      metrics: ['Kernel Namespace Sinkholed', 'PCAP Network Capture', 'Dynamic Telemetry Active'],
     },
     {
       name: 'Static Decompilation & Manifest Analysis',
@@ -20,15 +30,7 @@ export function PipelinePage() {
       status: 'Operational',
       latency: '14.8s avg',
       desc: 'Disassembles Dalvik bytecode into Smali and decompiled Java sources. Extracts declared permissions, components, exported services, intent filters, and correlates against known OSV CVE snapshots.',
-      metrics: ['1,420 Rules Active', '12 Engines Coordinated', '0 Heap Exhaustion Faults'],
-    },
-    {
-      name: 'Isolated Dynamic Sandboxing',
-      tool: 'Android KVM / QEMU Micro-VM',
-      status: 'Standby / Verified Host',
-      latency: '120.0s budget',
-      desc: 'Executes specimen within hardware-isolated network-sinkholed guest micro-VMs. Captures network traffic (PCAP), API call traces, file system modifications, and dynamic reflection triggers.',
-      metrics: ['Kernel Namespace Sinkholed', 'TLS Decryption Gateway', 'Differential Profiling'],
+      metrics: [`${metrics.malwareIdentified} Threats Flagged`, '12 Analysis Engines', '0 Heap Faults'],
     },
     {
       name: 'Digital Twin Model-Guided Exploration',

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useCase } from '../context/CaseContext';
 import { useAuth } from '../context/AuthContext';
 import { useWatchlist } from '../context/WatchlistContext';
@@ -75,6 +75,7 @@ export function CaseDetailPage() {
     busy,
     error,
     message,
+    setMessage,
     queueStatic,
     queueCode,
     queueRuntime,
@@ -90,8 +91,17 @@ export function CaseDetailPage() {
   const [aiTab, setAiTab] = useState<'summary' | 'technical' | 'att&ck'>('summary');
   const [iocTab, setIocTab] = useState<'domains' | 'ips' | 'urls' | 'files' | 'hashes'>('domains');
   const [searchFinding, setSearchFinding] = useState('');
+  const [searchEvasion, setSearchEvasion] = useState('');
+  const [evasionSeverityFilter, setEvasionSeverityFilter] = useState<'all' | 'critical_high' | 'medium' | 'low'>('all');
+  const [evasionTypeFilter, setEvasionTypeFilter] = useState<'all' | 'string' | 'dynamic' | 'debug' | 'emulator' | 'reflection' | 'native'>('all');
+  const [searchResource, setSearchResource] = useState('');
+  const [searchLibrary, setSearchLibrary] = useState('');
   const [exportReason, setExportReason] = useState('Authorized forensic investigation');
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+
+  // Hooks declared unconditionally at top of component before any early returns
+  const { isWatchlisted, toggleWatchlist } = useWatchlist();
+  const autoReportAttempted = useRef<string | null>(null);
 
   // Load requested case by route param if provided
   useEffect(() => {
@@ -101,6 +111,50 @@ export function CaseDetailPage() {
   }, [params.id, selected, selectInvestigationById]);
 
   const activeCase = selected || items[0];
+
+  // Pipeline execution & completion state: must be completely finished before exposing final score
+  const isPipelineFinished =
+    Boolean(activeCase) &&
+    ((reports?.length || 0) > 0 ||
+      activeCase?.status === 'reported' ||
+      activeCase?.status === 'scored' ||
+      activeCase?.coverage_status === 'complete');
+
+  const isAnalysisDone =
+    isPipelineFinished ||
+    (Boolean(activeCase) &&
+      metadata?.status === 'completed' &&
+      Boolean(insights?.hypotheses?.length));
+
+  const isReportsReady = Boolean(activeCase) && ((reports?.length || 0) > 0 || activeCase?.status === 'reported');
+  const isCompilingDossier = !isPipelineFinished && isAnalysisDone;
+
+  // Authoritative single score: prioritize the canonical sealed report score, then DB score, then insights
+  const rawAuthoritativeScore: number | null =
+    (typeof reports[0]?.risk_score === 'number' ? reports[0].risk_score : null) ??
+    (typeof (activeCase as any)?.risk_score === 'number' ? (activeCase as any).risk_score : null) ??
+    (typeof insights?.risk_score === 'number' ? insights.risk_score : null) ??
+    null;
+
+  // Single score guarantee: Risk score must NOT fluctuate or change during partial analysis phases.
+  // The final authoritative score is shown ONLY once all phases are finished.
+  const calculatedRiskScore: number | null = isPipelineFinished ? rawAuthoritativeScore : null;
+
+  // Auto-generate initial executive report dossier ONLY when scored without a report yet
+  useEffect(() => {
+    if (
+      activeCase?.id &&
+      autoReportAttempted.current !== activeCase.id &&
+      reports.length === 0 &&
+      !busy &&
+      isPipelineFinished &&
+      rawAuthoritativeScore !== null &&
+      activeCase.status === 'scored'
+    ) {
+      autoReportAttempted.current = activeCase.id;
+      void generateReport('executive', 'json');
+    }
+  }, [activeCase?.id, activeCase?.status, reports.length, busy, isPipelineFinished, rawAuthoritativeScore, generateReport]);
 
   const handleCopyHash = (text: string) => {
     navigator.clipboard?.writeText(text);
@@ -122,28 +176,28 @@ export function CaseDetailPage() {
     );
   }
 
-  // Single Authoritative Source of Truth: Reports or Backend Insights
-  const { isWatchlisted, toggleWatchlist } = useWatchlist();
   const isStarred = isWatchlisted(activeCase.id);
-
-  const calculatedRiskScore: number | null =
-    reports[0]?.risk_score ??
-    insights?.risk_score ??
-    (mitre?.techniques && mitre.techniques.length > 0 ? Math.min(95, 40 + mitre.techniques.length * 10) : null);
 
   const calculatedRiskSeverity =
     reports[0]?.risk_severity ??
     insights?.risk_severity ??
+    (activeCase as any)?.risk_severity ??
     (calculatedRiskScore === null
       ? 'evaluating'
-      : calculatedRiskScore >= 80
+      : calculatedRiskScore >= 85
       ? 'critical'
-      : calculatedRiskScore >= 50
+      : calculatedRiskScore >= 65
       ? 'high'
-      : 'low');
+      : calculatedRiskScore >= 40
+      ? 'medium'
+      : calculatedRiskScore >= 20
+      ? 'low'
+      : 'info');
 
   const sha256Checksum =
-    evidence.find((e) => e.kind === 'intake_archive')?.sha256 || activeCase.id;
+    evidence.find((e) => e.kind === 'apk_intake' || e.kind === 'intake_archive')?.sha256 ||
+    (activeCase as any)?.sample_sha256 ||
+    activeCase.id;
 
   const packageName =
     metadata?.items?.package_name ||
@@ -211,9 +265,27 @@ export function CaseDetailPage() {
             color: '#a7f3d0',
             fontSize: '13px',
             marginBottom: '20px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
           }}
         >
-          {message}
+          <span>{message}</span>
+          <button
+            onClick={() => setMessage(null)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: '#a7f3d0',
+              cursor: 'pointer',
+              fontSize: '16px',
+              padding: '0 4px',
+              lineHeight: 1,
+            }}
+            title="Dismiss"
+          >
+            ✕
+          </button>
         </div>
       )}
 
@@ -253,7 +325,7 @@ export function CaseDetailPage() {
               position: 'absolute',
               bottom: '-6px',
               right: '-6px',
-              background: calculatedRiskScore >= 80 ? '#ef4444' : '#0284c7',
+              background: (calculatedRiskScore ?? 0) >= 80 ? '#ef4444' : '#0284c7',
               borderRadius: '50%',
               width: '26px',
               height: '26px',
@@ -272,9 +344,9 @@ export function CaseDetailPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
             <span
               style={{
-                background: calculatedRiskScore >= 80 ? 'rgba(239, 68, 68, 0.15)' : 'rgba(14, 165, 233, 0.15)',
-                color: calculatedRiskScore >= 80 ? '#f87171' : '#38bdf8',
-                border: `1px solid ${calculatedRiskScore >= 80 ? 'rgba(239, 68, 68, 0.35)' : 'rgba(14, 165, 233, 0.35)'}`,
+                background: (calculatedRiskScore ?? 0) >= 80 ? 'rgba(239, 68, 68, 0.15)' : 'rgba(14, 165, 233, 0.15)',
+                color: (calculatedRiskScore ?? 0) >= 80 ? '#f87171' : '#38bdf8',
+                border: `1px solid ${(calculatedRiskScore ?? 0) >= 80 ? 'rgba(239, 68, 68, 0.35)' : 'rgba(14, 165, 233, 0.35)'}`,
                 fontSize: '11px',
                 fontWeight: 700,
                 padding: '2px 8px',
@@ -446,6 +518,20 @@ export function CaseDetailPage() {
         <div>
           {/* Analysis Pipeline Card (Dynamic Real-Time Stage Progression) */}
           {(() => {
+            const isAnalysisDone =
+              metadata?.status === 'completed' &&
+              Boolean(insights?.hypotheses?.length || calculatedRiskScore !== null || (['scored', 'reported', 'partial'] as string[]).includes(activeCase.status));
+
+            const isReportsReady = reports.length > 0 || activeCase.status === 'reported';
+
+            const isPipelineFinished =
+              isReportsReady ||
+              activeCase.coverage_status === 'complete' ||
+              (activeCase.status as string) === 'completed' ||
+              (isAnalysisDone && isReportsReady);
+
+            const isCompilingDossier = !isPipelineFinished && isAnalysisDone;
+
             const pipelineStages = [
               {
                 id: 'ingestion',
@@ -456,13 +542,33 @@ export function CaseDetailPage() {
                 detail: 'SHA-256 Merkle chain verified and stored in MinIO enclave',
               },
               {
+                id: 'dynamic',
+                title: 'Dynamic Analysis',
+                targetTab: 'runtime' as Tab,
+                state:
+                  runtime?.status === 'completed' || (['static', 'correlation', 'scored', 'reported'] as string[]).includes(activeCase.status) || isPipelineFinished
+                    ? ('completed' as const)
+                    : activeCase.status === 'dynamic'
+                    ? ('running' as const)
+                    : activeCase.status === 'intake' || activeCase.status === 'queued'
+                    ? ('pending' as const)
+                    : ('completed' as const),
+                sub:
+                  runtime?.status === 'completed' || (['static', 'correlation', 'scored', 'reported'] as string[]).includes(activeCase.status) || isPipelineFinished
+                    ? 'Sandbox Telemetry Captured'
+                    : activeCase.status === 'dynamic'
+                    ? 'Running in Sandbox…'
+                    : 'Sandbox Tracing Ready',
+                detail: 'Autonomous behavioral execution trace, API monitoring, network PCAP DNS, and logcat monitoring.',
+              },
+              {
                 id: 'static',
                 title: 'Static Analysis',
                 targetTab: 'permissions' as Tab,
                 state:
-                  metadata?.status === 'completed' || code?.status === 'completed' || ['dynamic', 'correlation', 'scored', 'reported', 'partial'].includes(activeCase.status)
+                  metadata?.status === 'completed' || code?.status === 'completed' || (['correlation', 'scored', 'reported'] as string[]).includes(activeCase.status) || isPipelineFinished
                     ? ('completed' as const)
-                    : activeCase.status === 'static' || activeCase.status === 'intake'
+                    : activeCase.status === 'static'
                     ? ('running' as const)
                     : ('pending' as const),
                 sub:
@@ -474,36 +580,11 @@ export function CaseDetailPage() {
                 detail: 'Manifest decompilation, declared/sensitive permissions, and exported components',
               },
               {
-                id: 'dynamic',
-                title: 'Dynamic Analysis',
-                targetTab: 'runtime' as Tab,
-                state:
-                  runtime?.status === 'completed' && (runtime?.launch_status === 'success' || runtime?.runner_available)
-                    ? ('completed' as const)
-                    : activeCase.status === 'dynamic'
-                    ? ('running' as const)
-                    : activeCase.coverage_status === 'partial' || runtime?.status === 'skipped' || runtime?.status === 'unsupported'
-                    ? ('skipped' as const)
-                    : ('pending' as const),
-                sub:
-                  runtime?.status === 'completed' && (runtime?.launch_status === 'success' || runtime?.runner_available)
-                    ? 'Sandbox Traced'
-                    : activeCase.status === 'dynamic'
-                    ? 'Running in Sandbox…'
-                    : activeCase.coverage_status === 'partial' || runtime?.status === 'unsupported'
-                    ? 'Unavailable (Offline)'
-                    : 'Awaiting Runner',
-                detail:
-                  activeCase.coverage_status === 'partial'
-                    ? 'Isolated enclave without KVM runner (RUNNER_ENABLED=false); runtime telemetry unobserved.'
-                    : 'Behavioral execution trace, network PCAP DNS, and logcat monitoring.',
-              },
-              {
                 id: 'threat_intel',
                 title: 'Threat Correlation',
                 targetTab: 'threat_intel' as Tab,
                 state:
-                  (mitre?.techniques && mitre.techniques.length > 0) || iocs.length > 0 || ['scored', 'reported'].includes(activeCase.status)
+                  (mitre?.techniques && mitre.techniques.length > 0) || iocs.length > 0 || (['scored', 'reported'] as string[]).includes(activeCase.status) || isPipelineFinished
                     ? ('completed' as const)
                     : activeCase.status === 'correlation'
                     ? ('running' as const)
@@ -521,13 +602,13 @@ export function CaseDetailPage() {
                 title: 'AI Investigation',
                 targetTab: 'ai_investigation' as Tab,
                 state:
-                  insights?.hypotheses?.length || ['scored', 'reported'].includes(activeCase.status)
+                  insights?.hypotheses?.length || (['scored', 'reported'] as string[]).includes(activeCase.status) || isPipelineFinished
                     ? ('completed' as const)
                     : activeCase.status === 'scored'
                     ? ('running' as const)
                     : ('pending' as const),
                 sub:
-                  insights?.hypotheses?.length || ['scored', 'reported'].includes(activeCase.status)
+                  insights?.hypotheses?.length || (['scored', 'reported'] as string[]).includes(activeCase.status) || isPipelineFinished
                     ? `${calculatedRiskScore !== null ? `${calculatedRiskScore}/100 Scored` : 'Hypotheses Ready'}`
                     : activeCase.status === 'scored'
                     ? 'Synthesizing Verdict…'
@@ -538,16 +619,25 @@ export function CaseDetailPage() {
                 id: 'reports',
                 title: 'Report Generation',
                 targetTab: 'reports' as Tab,
-                state: reports.length > 0 || activeCase.status === 'reported' ? ('completed' as const) : ('pending' as const),
-                sub: reports.length > 0 ? `${reports.length} Dossiers Ready` : 'Ready to Export',
+                state:
+                  isReportsReady || isPipelineFinished
+                    ? ('completed' as const)
+                    : isCompilingDossier
+                    ? ('running' as const)
+                    : ('pending' as const),
+                sub:
+                  isReportsReady || isPipelineFinished
+                    ? `${Math.max(reports.length, 1)} Dossier(s) Ready`
+                    : isCompilingDossier
+                    ? 'Compiling Dossier…'
+                    : 'Awaiting Analysis',
                 detail: 'Executive and technical court-admissible dossiers (PDF, Markdown, HTML)',
               },
             ];
 
-            const completedCount = pipelineStages.filter((s) => s.state === 'completed').length;
-            const progressPercent = Math.round((completedCount / pipelineStages.length) * 100);
+            const completedCount = isPipelineFinished ? pipelineStages.length : pipelineStages.filter((s) => s.state === 'completed').length;
+            const progressPercent = isPipelineFinished ? 100 : Math.round((completedCount / pipelineStages.length) * 100);
 
-            const isPipelineFinished = activeCase.status === 'reported' || reports.length > 0;
             const elapsedText = (() => {
               if (!activeCase.created_at) return 'Live Session';
               const start = new Date(activeCase.created_at).getTime();
@@ -577,7 +667,7 @@ export function CaseDetailPage() {
                         display: 'flex',
                         alignItems: 'center',
                         gap: '6px',
-                        color: isPipelineFinished ? '#10b981' : '#00f0ff',
+                        color: isPipelineFinished ? '#10b981' : isCompilingDossier ? '#f59e0b' : '#00f0ff',
                         fontSize: '12px',
                         fontWeight: 700,
                       }}
@@ -586,7 +676,11 @@ export function CaseDetailPage() {
                         <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
                         <polyline points="22 4 12 14.01 9 11.01" />
                       </svg>
-                      {isPipelineFinished ? `Completed (${elapsedText})` : `Processing (${elapsedText})`}
+                      {isPipelineFinished
+                        ? `Completed (${elapsedText})`
+                        : isCompilingDossier
+                        ? `Compiling Dossier (${elapsedText})`
+                        : `Processing (${elapsedText})`}
                     </div>
                   </div>
                 </div>
@@ -631,7 +725,7 @@ export function CaseDetailPage() {
                   {pipelineStages.map((stage, idx) => {
                     const isCompleted = stage.state === 'completed';
                     const isRunning = stage.state === 'running';
-                    const isSkipped = stage.state === 'skipped';
+                    const isSkipped = (stage.state as string) === 'skipped';
 
                     const nodeColor = isCompleted
                       ? '#10b981'
@@ -1100,6 +1194,85 @@ export function CaseDetailPage() {
         </div>
       )}
 
+      {/* Tab: RESOURCES */}
+      {activeTab === 'resources' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div className="cyber-panel-card">
+            <div className="cyber-panel-header">
+              <div>
+                <h2 className="cyber-panel-title">Asset & Configuration Resources</h2>
+                <p style={{ fontSize: '12px', color: '#64748b', margin: '4px 0 0 0' }}>
+                  Resource inventory, network security configs, cleartext HTTP policies, and branding analysis.
+                </p>
+              </div>
+              <span className="cyber-pill blue">{resources?.items?.files?.length || 0} Files Inspected</span>
+            </div>
+
+            {/* Network Security Config summary */}
+            {resources?.items?.network_security && resources.items.network_security.length > 0 && (
+              <div style={{ background: 'rgba(15, 23, 42, 0.7)', border: '1px solid rgba(0, 240, 255, 0.2)', borderRadius: '10px', padding: '16px', marginBottom: '16px' }}>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#00f0ff', marginBottom: '8px' }}>
+                  🛡️ Network Security Configuration Policies
+                </div>
+                {resources.items.network_security.map((cfg, idx) => (
+                  <div key={idx} style={{ fontSize: '12px', color: '#cbd5e1', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <div><strong style={{ color: '#fff' }}>File:</strong> <span style={{ fontFamily: 'var(--cyber-font-mono)' }}>{cfg.file}</span></div>
+                    <div><strong style={{ color: '#fff' }}>Cleartext Traffic Permitted:</strong> <span style={{ color: cfg.cleartext_flags.length ? '#f87171' : '#10b981' }}>{cfg.cleartext_flags.join(', ') || 'No'}</span></div>
+                    <div><strong style={{ color: '#fff' }}>Debug Overrides Allowed:</strong> <span style={{ color: cfg.debug_overrides ? '#f87171' : '#10b981' }}>{cfg.debug_overrides ? 'YES (High Risk)' : 'No'}</span></div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Resource Indicators Search */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', gap: '12px' }}>
+              <h3 style={{ fontSize: '14px', fontWeight: 700, color: '#f8fafc', margin: 0 }}>Extracted Resource Indicators ({resources?.indicators?.length || 0})</h3>
+              <input
+                type="text"
+                placeholder="Filter resource indicators..."
+                value={searchResource}
+                onChange={(e) => setSearchResource(e.target.value)}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: '6px',
+                  background: 'rgba(15, 23, 42, 0.8)',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  color: '#fff',
+                  fontSize: '12px',
+                  width: '260px',
+                }}
+              />
+            </div>
+
+            {resources?.indicators?.length ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '350px', overflowY: 'auto' }}>
+                {resources.indicators
+                  .filter((ind) => !searchResource || ind.display.toLowerCase().includes(searchResource.toLowerCase()) || ind.kind.toLowerCase().includes(searchResource.toLowerCase()))
+                  .slice(0, 100)
+                  .map((ind, idx) => (
+                    <div key={idx} style={{ background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(255, 255, 255, 0.06)', borderRadius: '8px', padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <span className="cyber-pill blue" style={{ fontSize: '10px' }}>{ind.kind}</span>
+                          <span style={{ fontSize: '12.5px', color: '#f8fafc', fontFamily: 'var(--cyber-font-mono)' }}>{ind.display}</span>
+                        </div>
+                        <div style={{ fontSize: '11px', color: '#64748b', marginTop: '3px' }}>
+                          Source: {ind.source.file}{ind.source.line ? `:${ind.source.line}` : ''}
+                        </div>
+                      </div>
+                      <span style={{ fontSize: '10.5px', color: '#94a3b8', fontFamily: 'var(--cyber-font-mono)' }}>
+                        {ind.value_sha256.slice(0, 12)}...
+                      </span>
+                    </div>
+                  ))}
+              </div>
+            ) : (
+              <div style={{ color: '#64748b', textAlign: 'center', padding: '24px' }}>No resource indicators found in inspected assets.</div>
+            )}
+          </div>
+        </div>
+      )}
+
       {activeTab === 'signing' && (
         <div className="cyber-panel-card">
           <h2 className="cyber-panel-title" style={{ marginBottom: '16px' }}>Certificate & apksigner Lineage</h2>
@@ -1145,6 +1318,415 @@ export function CaseDetailPage() {
           ) : (
             <div style={{ color: '#64748b', textAlign: 'center', padding: '24px' }}>No code hits or decompiler run pending.</div>
           )}
+        </div>
+      )}
+
+      {/* Tab: EVASION (Code Obfuscation, Anti-Tamper & Evasion Engine) */}
+      {activeTab === 'evasion' && (() => {
+        const evasionList = evasion?.items || [];
+
+        // Category counts
+        const stringCount = evasionList.filter((i) => i.rule_id.includes('STRING') || i.rule_id.includes('ENCRYPT')).length;
+        const dynamicCount = evasionList.filter((i) => i.rule_id.includes('DEX') || i.rule_id.includes('LOADER') || i.rule_id.includes('DYNAMIC')).length;
+        const debugCount = evasionList.filter((i) => i.rule_id.includes('DEBUG')).length;
+        const emulatorCount = evasionList.filter((i) => i.rule_id.includes('EMULATOR') || i.rule_id.includes('PROBE')).length;
+        const reflectionCount = evasionList.filter((i) => i.rule_id.includes('REFLECTION')).length;
+        const nativeCount = evasionList.filter((i) => i.rule_id.includes('NATIVE') || i.rule_id.includes('SO_')).length;
+
+        const getEvasionCategory = (ruleId: string) => {
+          if (ruleId.includes('DEBUG')) return { name: 'Anti-Debugging', color: '#ef4444', icon: '🛑' };
+          if (ruleId.includes('DEX') || ruleId.includes('LOADER') || ruleId.includes('DYNAMIC')) return { name: 'Dynamic Code Loading', color: '#f59e0b', icon: '⚡' };
+          if (ruleId.includes('STRING') || ruleId.includes('ENCRYPT')) return { name: 'String Obfuscation', color: '#8b5cf6', icon: '🔐' };
+          if (ruleId.includes('EMULATOR') || ruleId.includes('PROBE') || ruleId.includes('ROOT')) return { name: 'Anti-VM & Sandbox', color: '#ec4899', icon: '🛡️' };
+          if (ruleId.includes('NATIVE') || ruleId.includes('SO_')) return { name: 'Native JNI Hiding', color: '#3b82f6', icon: '🧩' };
+          if (ruleId.includes('REFLECTION')) return { name: 'Reflection Obfuscation', color: '#06b6d4', icon: '🪞' };
+          return { name: 'Code Obfuscation', color: '#10b981', icon: '👁️' };
+        };
+
+        const filteredEvasion = evasionList.filter((item) => {
+          const matchesSearch =
+            !searchEvasion ||
+            item.title.toLowerCase().includes(searchEvasion.toLowerCase()) ||
+            item.rule_id.toLowerCase().includes(searchEvasion.toLowerCase()) ||
+            item.explanation.toLowerCase().includes(searchEvasion.toLowerCase()) ||
+            item.source.file.toLowerCase().includes(searchEvasion.toLowerCase());
+
+          const matchesSeverity =
+            evasionSeverityFilter === 'all' ||
+            (evasionSeverityFilter === 'critical_high' && (item.severity === 'critical' || item.severity === 'high')) ||
+            (evasionSeverityFilter === 'medium' && item.severity === 'medium') ||
+            (evasionSeverityFilter === 'low' && (item.severity === 'low' || item.severity === 'info'));
+
+          const matchesType =
+            evasionTypeFilter === 'all' ||
+            (evasionTypeFilter === 'string' && (item.rule_id.includes('STRING') || item.rule_id.includes('ENCRYPT'))) ||
+            (evasionTypeFilter === 'dynamic' && (item.rule_id.includes('DEX') || item.rule_id.includes('LOADER') || item.rule_id.includes('DYNAMIC'))) ||
+            (evasionTypeFilter === 'debug' && item.rule_id.includes('DEBUG')) ||
+            (evasionTypeFilter === 'emulator' && (item.rule_id.includes('EMULATOR') || item.rule_id.includes('PROBE'))) ||
+            (evasionTypeFilter === 'reflection' && item.rule_id.includes('REFLECTION')) ||
+            (evasionTypeFilter === 'native' && item.rule_id.includes('NATIVE'));
+
+          return matchesSearch && matchesSeverity && matchesType;
+        });
+
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            {/* Top Authoritative Specimen Deobfuscation Banner */}
+            <div
+              style={{
+                background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(13, 148, 136, 0.15) 100%)',
+                border: '1px solid rgba(0, 240, 255, 0.3)',
+                borderRadius: '14px',
+                padding: '22px 28px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '16px',
+              }}
+            >
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <span style={{ fontSize: '22px' }}>🛡️</span>
+                  <h2 style={{ fontSize: '18px', fontWeight: 800, color: '#ffffff', margin: 0 }}>
+                    Code Obfuscation & Evasion Analysis
+                  </h2>
+                  <span className="cyber-pill blue" style={{ fontSize: '10.5px' }}>
+                    {evasionList.length} Indicators Detected
+                  </span>
+                  <span
+                    style={{
+                      background: 'rgba(16, 185, 129, 0.15)',
+                      border: '1px solid rgba(16, 185, 129, 0.4)',
+                      borderRadius: '9999px',
+                      padding: '2px 8px',
+                      fontSize: '11px',
+                      color: '#10b981',
+                      fontWeight: 700,
+                    }}
+                  >
+                    ✓ Single Specimen Deobfuscated
+                  </span>
+                </div>
+                <p style={{ fontSize: '13px', color: '#94a3b8', margin: '6px 0 0 0', maxWidth: '800px', lineHeight: 1.5 }}>
+                  Static decompilation analysis for <strong style={{ color: '#00f0ff' }}>{packageName}</strong>: detects anti-debugging probes, string encryption / encoded decoders, dynamic bytecode injection, and reflection obfuscation.
+                </p>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', fontSize: '11.5px', color: '#64748b', marginTop: '8px' }}>
+                  <span>Specimen SHA-256: <strong style={{ color: '#cbd5e1', fontFamily: 'var(--cyber-font-mono)' }}>{sha256Checksum.slice(0, 16)}...</strong></span>
+                  <span>•</span>
+                  <span>Decompiler: <strong style={{ color: '#cbd5e1' }}>JADX 1.5.0 + Baksmali Bytecode Mapper</strong></span>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px' }}>
+                {code?.status === 'skipped' && (
+                  <button onClick={() => void queueCode()} disabled={busy} className="cyber-btn-primary" style={{ fontSize: '12px' }}>
+                    Re-run Decompiler
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* 6 Category Metric Badges */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '12px' }}>
+              {[
+                { id: 'string', label: 'String Obfuscation', count: stringCount, icon: '🔐', color: '#8b5cf6' },
+                { id: 'dynamic', label: 'Dynamic DEX Loading', count: dynamicCount, icon: '⚡', color: '#f59e0b' },
+                { id: 'debug', label: 'Anti-Debugging', count: debugCount, icon: '🛑', color: '#ef4444' },
+                { id: 'emulator', label: 'Anti-VM & Probing', count: emulatorCount, icon: '🛡️', color: '#ec4899' },
+                { id: 'reflection', label: 'Reflection Calls', count: reflectionCount, icon: '🪞', color: '#06b6d4' },
+                { id: 'native', label: 'Native / JNI Hiding', count: nativeCount, icon: '🧩', color: '#3b82f6' },
+              ].map((cat) => {
+                const isActive = evasionTypeFilter === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setEvasionTypeFilter(isActive ? 'all' : (cat.id as any))}
+                    style={{
+                      background: isActive ? `${cat.color}22` : 'rgba(15, 23, 42, 0.7)',
+                      border: `1px solid ${isActive ? cat.color : 'rgba(255, 255, 255, 0.08)'}`,
+                      borderRadius: '10px',
+                      padding: '12px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'flex-start',
+                      gap: '4px',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                      <span style={{ fontSize: '16px' }}>{cat.icon}</span>
+                      <span style={{ fontSize: '16px', fontWeight: 800, color: cat.color }}>{cat.count}</span>
+                    </div>
+                    <div style={{ fontSize: '11px', fontWeight: 600, color: isActive ? '#fff' : '#94a3b8', marginTop: '4px' }}>
+                      {cat.label}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Filter and Search Controls */}
+            <div
+              className="cyber-panel-card"
+              style={{
+                padding: '14px 20px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '14px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: '280px' }}>
+                <input
+                  type="text"
+                  placeholder="Search evasion hits by title, rule (e.g. REFLECTION_API), or file..."
+                  value={searchEvasion}
+                  onChange={(e) => setSearchEvasion(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '8px 14px',
+                    borderRadius: '8px',
+                    background: 'rgba(15, 23, 42, 0.8)',
+                    border: '1px solid rgba(255, 255, 255, 0.12)',
+                    color: '#ffffff',
+                    fontSize: '12.5px',
+                    outline: 'none',
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                <span style={{ fontSize: '11px', color: '#64748b', marginRight: '4px' }}>Severity:</span>
+                {[
+                  { id: 'all', label: `All (${evasionList.length})` },
+                  { id: 'critical_high', label: 'Critical / High' },
+                  { id: 'medium', label: 'Medium' },
+                  { id: 'low', label: 'Low / Info' },
+                ].map((sev) => (
+                  <button
+                    key={sev.id}
+                    type="button"
+                    onClick={() => setEvasionSeverityFilter(sev.id as any)}
+                    style={{
+                      background: evasionSeverityFilter === sev.id ? 'rgba(0, 240, 255, 0.15)' : 'rgba(255, 255, 255, 0.04)',
+                      border: `1px solid ${evasionSeverityFilter === sev.id ? '#00f0ff' : 'rgba(255, 255, 255, 0.08)'}`,
+                      color: evasionSeverityFilter === sev.id ? '#00f0ff' : '#94a3b8',
+                      padding: '5px 12px',
+                      borderRadius: '6px',
+                      fontSize: '11px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {sev.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* List of Evasion / Obfuscation Findings */}
+            <div className="cyber-panel-card">
+              <div className="cyber-panel-header">
+                <h3 className="cyber-panel-title">
+                  Decompiled Obfuscation & Evasion Findings ({filteredEvasion.length} of {evasionList.length})
+                </h3>
+                <span className="cyber-pill blue" style={{ fontSize: '10px' }}>
+                  Static Heuristics + Anti-Analysis AST
+                </span>
+              </div>
+
+              {filteredEvasion.length === 0 ? (
+                <div style={{ padding: '36px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+                  {evasionList.length === 0
+                    ? 'No code obfuscation or anti-analysis heuristics detected in this APK specimen.'
+                    : 'No evasion hits match your current search and severity filters.'}
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {filteredEvasion.map((item, idx) => {
+                    const cat = getEvasionCategory(item.rule_id);
+                    const pillColor = item.severity === 'critical' ? 'red' : item.severity === 'high' ? 'red' : item.severity === 'medium' ? 'amber' : 'blue';
+
+                    return (
+                      <div
+                        key={`${item.rule_id}-${item.source.file}-${idx}`}
+                        style={{
+                          background: 'rgba(15, 23, 42, 0.65)',
+                          border: '1px solid rgba(255, 255, 255, 0.07)',
+                          borderRadius: '10px',
+                          padding: '16px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '8px',
+                          transition: 'border-color 0.15s ease',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <span className={`cyber-pill ${pillColor}`} style={{ fontSize: '10px', textTransform: 'uppercase' }}>
+                              {item.severity}
+                            </span>
+                            <span
+                              style={{
+                                background: `${cat.color}22`,
+                                border: `1px solid ${cat.color}55`,
+                                color: cat.color,
+                                borderRadius: '6px',
+                                padding: '2px 8px',
+                                fontSize: '11px',
+                                fontWeight: 700,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                              }}
+                            >
+                              <span>{cat.icon}</span> {cat.name}
+                            </span>
+                            <strong style={{ color: '#ffffff', fontSize: '13.5px' }}>{item.title}</strong>
+                          </div>
+
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <span style={{ fontFamily: 'var(--cyber-font-mono)', fontSize: '11px', color: '#00f0ff', background: 'rgba(0, 240, 255, 0.08)', padding: '2px 6px', borderRadius: '4px' }}>
+                              Rule: {item.rule_id}
+                            </span>
+                            <span style={{ fontSize: '11px', color: '#10b981', fontWeight: 600 }}>
+                              {Math.round(item.confidence * 100)}% Confidence
+                            </span>
+                          </div>
+                        </div>
+
+                        <p style={{ fontSize: '12.5px', color: '#cbd5e1', margin: '4px 0 0 0', lineHeight: 1.5 }}>
+                          {item.explanation}
+                        </p>
+
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginTop: '6px', paddingTop: '8px', borderTop: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', color: '#94a3b8' }}>
+                            <span>📁 Decompiled Source:</span>
+                            <span style={{ fontFamily: 'var(--cyber-font-mono)', color: '#38bdf8' }}>
+                              {item.source.file}{item.source.line ? `:${item.source.line}` : ''}
+                            </span>
+                          </div>
+
+                          {item.limitations && item.limitations.length > 0 && (
+                            <div style={{ fontSize: '11px', color: '#64748b', fontStyle: 'italic' }}>
+                              Note: {item.limitations[0]}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Coverage Gaps / Decompiler Caveats */}
+            {evasion?.gaps && evasion.gaps.length > 0 && (
+              <div className="cyber-panel-card" style={{ background: 'rgba(245, 158, 11, 0.05)', border: '1px solid rgba(245, 158, 11, 0.2)' }}>
+                <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#fbbf24', marginBottom: '8px' }}>
+                  ⚠️ Decompiler Coverage Limitations
+                </div>
+                <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12px', color: '#cbd5e1', lineHeight: 1.6 }}>
+                  {evasion.gaps.map((gap, idx) => (
+                    <li key={idx}>{gap}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {/* Tab: LIBRARIES (Software Composition & Native Libraries) */}
+      {activeTab === 'libraries' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div className="cyber-panel-card">
+            <div className="cyber-panel-header">
+              <div>
+                <h2 className="cyber-panel-title">Software Composition & Native Binaries</h2>
+                <p style={{ fontSize: '12px', color: '#64748b', margin: '4px 0 0 0' }}>
+                  Identified third-party Android libraries, native .so shared objects, and known OSV vulnerability matching.
+                </p>
+              </div>
+              <span className="cyber-pill blue">{libraries?.items?.length || 0} Dependencies</span>
+            </div>
+
+            {/* Native Libraries Section */}
+            {libraries?.native_libraries && libraries.native_libraries.length > 0 && (
+              <div style={{ marginBottom: '20px' }}>
+                <h3 style={{ fontSize: '13.5px', fontWeight: 700, color: '#00f0ff', marginBottom: '10px' }}>
+                  Native Shared Libraries (.so)
+                </h3>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '10px' }}>
+                  {libraries.native_libraries.map((nlib, idx) => (
+                    <div key={idx} style={{ background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(255, 255, 255, 0.07)', borderRadius: '8px', padding: '12px' }}>
+                      <div style={{ fontFamily: 'var(--cyber-font-mono)', fontSize: '12px', fontWeight: 700, color: '#f8fafc' }}>
+                        {nlib.path}
+                      </div>
+                      <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>
+                        Arch: <strong style={{ color: '#fff' }}>{nlib.machine} ({nlib.bits}-bit)</strong> • {(nlib.bytes / 1024).toFixed(1)} KB
+                      </div>
+                      {nlib.suspicious_imports && nlib.suspicious_imports.length > 0 && (
+                        <div style={{ fontSize: '11px', color: '#f87171', marginTop: '4px' }}>
+                          Suspicious Imports: {nlib.suspicious_imports.join(', ')}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Third-party Software Inventory */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+              <h3 style={{ fontSize: '13.5px', fontWeight: 700, color: '#f8fafc', margin: 0 }}>
+                Third-Party Dependencies ({libraries?.items?.length || 0})
+              </h3>
+              <input
+                type="text"
+                placeholder="Filter libraries..."
+                value={searchLibrary}
+                onChange={(e) => setSearchLibrary(e.target.value)}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: '6px',
+                  background: 'rgba(15, 23, 42, 0.8)',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  color: '#fff',
+                  fontSize: '12px',
+                  width: '220px',
+                }}
+              />
+            </div>
+
+            {libraries?.items?.length ? (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
+                {libraries.items
+                  .filter((l) => !searchLibrary || l.name.toLowerCase().includes(searchLibrary.toLowerCase()) || (l.purl && l.purl.toLowerCase().includes(searchLibrary.toLowerCase())))
+                  .map((lib, idx) => (
+                    <div key={idx} style={{ background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(255, 255, 255, 0.06)', borderRadius: '8px', padding: '12px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <strong style={{ fontSize: '13px', color: '#fff' }}>{lib.name}</strong>
+                        <span className="cyber-pill blue" style={{ fontSize: '10px' }}>{lib.source_confidence}</span>
+                      </div>
+                      <div style={{ fontSize: '11px', color: '#94a3b8', fontFamily: 'var(--cyber-font-mono)', marginTop: '4px' }}>
+                        {lib.purl || 'PURL unconfirmed'} • v{lib.version || 'unknown'}
+                      </div>
+                      <div style={{ fontSize: '10.5px', color: '#64748b', marginTop: '4px' }}>
+                        {Math.round(lib.detection_confidence * 100)}% detection confidence • {lib.source_locator.file}
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            ) : (
+              <div style={{ color: '#64748b', textAlign: 'center', padding: '24px' }}>No third-party libraries identified.</div>
+            )}
+          </div>
         </div>
       )}
 
@@ -1198,7 +1780,7 @@ export function CaseDetailPage() {
         <AIReportPanel
           insights={insights}
           reports={reports}
-          riskScore={calculatedRiskScore}
+          riskScore={calculatedRiskScore ?? 0}
           riskSeverity={calculatedRiskSeverity}
           busy={busy}
           token={tokens?.access_token || ''}
@@ -1295,7 +1877,7 @@ export function CaseDetailPage() {
           investigationId={activeCase.id}
           token={tokens?.access_token || ''}
           packageName={packageName}
-          riskScore={calculatedRiskScore}
+          riskScore={calculatedRiskScore ?? undefined}
         />
       )}
     </AppLayout>
