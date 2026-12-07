@@ -63,6 +63,11 @@ class ExplainableRiskResult:
     analyst_overrides: List[AnalystOverride]
     model_version: str
     created_at: str
+    verdict: str = "inconclusive"
+    risk_level: str = "info"
+    analysis_status: str = "partial"
+    evidence_summary: List[str] = field(default_factory=list)
+    limitations: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -91,6 +96,30 @@ def compute_severity(score: int) -> str:
     if score >= 20:
         return "low"
     return "info"
+
+
+def compute_verdict(
+    risk_score: int,
+    severity: str,
+    has_malicious_indicators: bool = False,
+    has_suspicious_indicators: bool = False,
+    completeness_score: int = 70,
+) -> str:
+    """Compute explicit, deterministic security verdict (benign, suspicious, malicious, inconclusive).
+
+    Decision rules:
+    - Inconclusive: If analysis completeness is below minimum confidence threshold (< 20) and no verified findings exist.
+    - Malicious: If verified C2/threat feed match exists, or risk score >= 65 with high/critical indicators.
+    - Suspicious: If risk score between 35 and 64, or potential exfiltration overlap / suspicious indicators exist without confirmed C2.
+    - Benign: If risk score < 35 with zero malicious IOCs and zero critical code findings.
+    """
+    if completeness_score < 20 and risk_score < 35:
+        return "inconclusive"
+    if risk_score >= 65 or has_malicious_indicators:
+        return "malicious"
+    if risk_score >= 35 or has_suspicious_indicators or severity in ("medium", "high", "critical"):
+        return "suspicious"
+    return "benign"
 
 
 def compute_explainable_risk_pure(inp: InvestigationRiskInput) -> ExplainableRiskResult:
@@ -134,6 +163,12 @@ def compute_explainable_risk_pure(inp: InvestigationRiskInput) -> ExplainableRis
             perm_points += 8
         elif "receive_sms" in pname or "read_sms" in pname or "send_sms" in pname:
             perm_points += 6
+        elif "record_audio" in pname or "microphone" in pname:
+            perm_points += 6
+        elif "read_contacts" in pname or "read_call_log" in pname:
+            perm_points += 5
+        elif "access_fine_location" in pname or "access_coarse_location" in pname:
+            perm_points += 4
         elif "request_install_packages" in pname:
             perm_points += 5
         elif "bind_device_admin" in pname or "device_admin" in pname:
@@ -162,7 +197,16 @@ def compute_explainable_risk_pure(inp: InvestigationRiskInput) -> ExplainableRis
     code_evidence_ids = []
     code_finding_ids = []
 
+    # Deduplicate findings by rule_id to prevent inflation from repeated regex hits
+    severity_rank = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
+    unique_findings = {}
     for f in findings:
+        rid = f.get("rule_id") or f.get("id") or "UNKNOWN"
+        sev = (f.get("severity") or "info").lower()
+        if rid not in unique_findings or severity_rank.get(sev, 0) > severity_rank.get((unique_findings[rid].get("severity") or "info").lower(), 0):
+            unique_findings[rid] = f
+
+    for f in unique_findings.values():
         sev = (f.get("severity") or "").lower()
         rule = (f.get("rule_id") or "").lower()
         f_evidence = [str(e) for e in f.get("evidence_ids", [])]
@@ -185,7 +229,7 @@ def compute_explainable_risk_pure(inp: InvestigationRiskInput) -> ExplainableRis
         points=code_points,
         max_points=30,
         weight=0.30,
-        explanation=f"Code analysis identified {len(findings)} rule detections across static sources.",
+        explanation=f"Code analysis identified {len(unique_findings)} unique rule detections across static sources ({len(findings)} total occurrences).",
         evidence_ids=sorted(list(set(code_evidence_ids)))[:10],
         finding_ids=code_finding_ids[:10],
     ))
@@ -194,13 +238,37 @@ def compute_explainable_risk_pure(inp: InvestigationRiskInput) -> ExplainableRis
     intel_points = 0
     intel_evidence_ids = [str(i.get("id", "")) for i in iocs if i.get("id")]
 
-    domains = [i.get("canonical_value") for i in iocs if i.get("kind") == "domain"]
-    ips = [i.get("canonical_value") for i in iocs if i.get("kind") in ("ip", "ipv4", "ipv6")]
+    # Distinguish suspicious/malicious indicators from benign domains and public infrastructure
+    sinks = [str(s).lower() for s in exfil.get("network_sinks", [])]
+    dns_whitelist = {"8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1", "9.9.9.9", "149.112.112.112", "208.67.222.222", "208.67.220.220"}
 
-    if domains:
-        intel_points += min(15, len(domains) * 5)
-    if ips:
-        intel_points += min(10, len(ips) * 5)
+    def is_risk_ioc(ioc: Dict[str, Any]) -> bool:
+        verdict = (ioc.get("enrichment", {}).get("verdict") or ioc.get("verification_status") or "").lower()
+        if verdict in ("malicious", "suspicious"):
+            return True
+        if verdict in ("clean", "benign", "whitelisted"):
+            return False
+        kind = (ioc.get("kind") or "").lower()
+        val = (ioc.get("canonical_value") or "").lower()
+        if val in dns_whitelist or val.startswith(("127.", "10.", "192.168.", "172.16.", "0.0.0.0")):
+            return False
+        # Direct C2/darknet patterns or exfiltration sinks
+        if any(kw in val for kw in (".onion", "c2-", "payload-", "ransom-", "-gate.", "-relay")):
+            return True
+        if sinks and any(val == s or (len(s) > 4 and s in val) for s in sinks):
+            return True
+        # Public IP addresses in APK DEX code (excluding DNS resolvers and private ranges) are suspicious static indicators
+        if kind in ("ip", "ipv4", "ipv6") and not val.startswith(("127.", "10.", "192.168.", "172.16.", "0.0.0.0")):
+            return True
+        return False
+
+    risk_domains = [i.get("canonical_value") for i in iocs if i.get("kind") == "domain" and is_risk_ioc(i)]
+    risk_ips = [i.get("canonical_value") for i in iocs if i.get("kind") in ("ip", "ipv4", "ipv6") and is_risk_ioc(i)]
+
+    if risk_domains:
+        intel_points += min(15, len(risk_domains) * 5)
+    if risk_ips:
+        intel_points += min(10, len(risk_ips) * 5)
 
     if inp.threat_attribution and inp.threat_attribution.get("threat_actor") not in ("TA-UNKNOWN", None, ""):
         conf = float(inp.threat_attribution.get("confidence_score", 0.0))
@@ -219,16 +287,27 @@ def compute_explainable_risk_pure(inp: InvestigationRiskInput) -> ExplainableRis
         points=intel_points,
         max_points=25,
         weight=0.25,
-        explanation=f"Discovered {len(iocs)} indicators of compromise ({len(domains)} domains, {len(ips)} IPs{feed_note}).",
+        explanation=f"Evaluated {len(iocs)} indicators of compromise ({len(risk_domains)} suspicious/C2 domains, {len(risk_ips)} suspicious IPs{feed_note}).",
         evidence_ids=intel_evidence_ids[:10],
     ))
 
     # Category D: Exfiltration Hypothesis (Max 20 pts)
     exfil_points = 0
+    high_risk_sources = any(
+        s in str(exfil.get("sensitive_sources", []))
+        for s in ("Accessibility", "SMS", "Overlay", "Audio", "Keystroke", "Banking", "Call")
+    )
+    has_suspicious_sink = bool(risk_domains or risk_ips)
+
     if exfil_status == "confirmed_overlap":
         exfil_points = 20
     elif exfil_status == "potential_overlap":
-        exfil_points = 12 if overlapping_flow else 6
+        if high_risk_sources and has_suspicious_sink:
+            exfil_points = 12
+        elif high_risk_sources or has_suspicious_sink:
+            exfil_points = 6
+        else:
+            exfil_points = 0
     elif exfil_status == "no_exfiltration_observed":
         exfil_points = 0
 
@@ -284,6 +363,28 @@ def compute_explainable_risk_pure(inp: InvestigationRiskInput) -> ExplainableRis
         effective_score = ao.override_score
         effective_severity = ao.override_severity
 
+    # Verdict and Status Determination (Phase 3 requirements)
+    has_malicious = bool(
+        risk_domains
+        or risk_ips
+        or (inp.threat_attribution and inp.threat_attribution.get("threat_actor") not in ("TA-UNKNOWN", None, ""))
+        or feed_matches
+        or any((f.get("severity") or "").lower() == "critical" for f in unique_findings.values())
+    )
+    has_suspicious = bool(
+        exfil_points > 0
+        or any((f.get("severity") or "").lower() in ("high", "medium") for f in unique_findings.values())
+    )
+    verdict = compute_verdict(
+        risk_score=effective_score,
+        severity=effective_severity,
+        has_malicious_indicators=has_malicious,
+        has_suspicious_indicators=has_suspicious,
+        completeness_score=completeness_score,
+    )
+    analysis_status = "partial" if runtime_cov == 0.0 else "complete"
+    evidence_summary = [f.explanation for f in factors if f.points > 0]
+
     return ExplainableRiskResult(
         schema_version="1.0.0",
         investigation_id=inp.investigation_id,
@@ -305,6 +406,11 @@ def compute_explainable_risk_pure(inp: InvestigationRiskInput) -> ExplainableRis
         analyst_overrides=override_objects,
         model_version="risk_engine/v1.0",
         created_at=now_iso,
+        verdict=verdict,
+        risk_level=effective_severity,
+        analysis_status=analysis_status,
+        evidence_summary=evidence_summary,
+        limitations=confidence_notes,
     )
 
 

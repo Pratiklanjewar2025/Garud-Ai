@@ -98,7 +98,7 @@ def compare_analysis_profiles(
             (dynamic_run_id,),
         ).fetchall()
         runtime_network = conn.execute(
-            "SELECT destination_host, protocol FROM network_observations WHERE run_id = %s",
+            "SELECT COALESCE(dns_name, destination_ip) AS destination_host, protocol FROM network_observations WHERE run_id = %s",
             (dynamic_run_id,),
         ).fetchall()
 

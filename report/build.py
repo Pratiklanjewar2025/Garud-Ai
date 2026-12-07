@@ -37,19 +37,22 @@ def _find_logo_path() -> Optional[str]:
 
 def _safe_str(val: Any) -> str:
     if val is None:
-        return "—"
-    return str(val)
+        return "--"
+    return str(val).replace("\u2014", "--").replace("\u2013", "-")
 
 
 def _generate_fallback_pdf(report_data: Dict[str, Any]) -> bytes:
     """Generate a valid, pure-Python minimal PDF-1.4 document without external dependencies."""
-    title = report_data.get("title", "GARUD-AI Forensic Report")
+    title = str(report_data.get("title", "GARUD-AI Forensic Report"))
     case_id = str(report_data.get("case_id", "N/A"))
     run_id = str(report_data.get("run_id", "N/A"))
     score = report_data.get("risk_score", 0)
     sev = str(report_data.get("risk_severity", "INFO")).upper()
+    verdict = str(report_data.get("verdict", "INCONCLUSIVE")).upper()
+    confidence = report_data.get("confidence", 0.70)
+    status = str(report_data.get("analysis_status", "PARTIAL")).upper()
     created = report_data.get("created_at", datetime.now(timezone.utc).isoformat())
-    exec_summary = report_data.get("executive_summary", "")
+    exec_summary = str(report_data.get("executive_summary", ""))
 
     content_lines = [
         "GARUD-AI MOBILE MALWARE FORENSICS DOSSIER",
@@ -57,7 +60,8 @@ def _generate_fallback_pdf(report_data: Dict[str, Any]) -> bytes:
         f"Title: {title}",
         f"Case ID: {case_id}",
         f"Run ID: {run_id}",
-        f"Risk Score: {score}/100 [{sev}]",
+        f"Risk Score: {score}/100 [{sev}] - Verdict: {verdict}",
+        f"Analysis Status: {status} (Confidence: {int(confidence * 100)}%)",
         f"Generated: {created}",
         "",
         "EXECUTIVE SUMMARY:",
@@ -71,6 +75,19 @@ def _generate_fallback_pdf(report_data: Dict[str, Any]) -> bytes:
     ]
 
     text_stream = "\n".join(content_lines)
+    # Sanitize common Unicode punctuation for Type 1 / Latin-1 encoding
+    text_stream = (
+        text_stream.replace("\u2014", "--")
+        .replace("\u2013", "-")
+        .replace("\u2018", "'")
+        .replace("\u2019", "'")
+        .replace("\u201c", '"')
+        .replace("\u201d", '"')
+        .replace("\u2026", "...")
+        .replace("\u2022", "*")
+    )
+    # Ensure all remaining characters can safely represent in Latin-1
+    text_stream = text_stream.encode("latin-1", "replace").decode("latin-1")
     escaped_stream = text_stream.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
     # Build PDF objects
@@ -91,16 +108,16 @@ def _generate_fallback_pdf(report_data: Dict[str, Any]) -> bytes:
 
     for i, obj in enumerate(objects, 1):
         offsets.append(pdf.tell())
-        pdf.write(f"{i} 0 obj\n{obj}\nendobj\n".encode("latin-1"))
+        pdf.write(f"{i} 0 obj\n{obj}\nendobj\n".encode("latin-1", "replace"))
 
     xref_offset = pdf.tell()
-    pdf.write(f"xref\n0 {len(objects) + 1}\n".encode("latin-1"))
+    pdf.write(f"xref\n0 {len(objects) + 1}\n".encode("latin-1", "replace"))
     pdf.write(b"0000000000 65535 f \n")
     for off in offsets:
-        pdf.write(f"{off:010d} 00000 n \n".encode("latin-1"))
+        pdf.write(f"{off:010d} 00000 n \n".encode("latin-1", "replace"))
 
     pdf.write(
-        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_offset}\n%%EOF\n".encode("latin-1")
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_offset}\n%%EOF\n".encode("latin-1", "replace")
     )
     return pdf.getvalue()
 
@@ -223,6 +240,8 @@ def build_forensic_report_pdf(report_data: Dict[str, Any]) -> bytes:
         # 2. Key Metadata & Risk Score Box
         score = report_data.get("risk_score", 0)
         sev = str(report_data.get("risk_severity", "INFO")).upper()
+        verdict = str(report_data.get("verdict") or ("MALICIOUS" if score >= 65 else "SUSPICIOUS" if score >= 35 else "BENIGN")).upper()
+        conf = report_data.get("confidence", 0.70)
         sev_color = c_danger if sev == "CRITICAL" else c_warning if sev in ("HIGH", "MEDIUM") else c_success
 
         meta_data = [
@@ -230,7 +249,7 @@ def build_forensic_report_pdf(report_data: Dict[str, Any]) -> bytes:
                 Paragraph("<b>CASE ID:</b>", meta_label_style),
                 Paragraph(_safe_str(report_data.get("case_id")), meta_val_style),
                 Paragraph("<b>RISK ASSESSMENT:</b>", meta_label_style),
-                Paragraph(f"<font color='{sev_color.hexval()}'><b>{score}/100 [{sev}]</b></font>", meta_val_style),
+                Paragraph(f"<font color='{sev_color.hexval()}'><b>{score}/100 [{sev}] - {verdict}</b></font>", meta_val_style),
             ],
             [
                 Paragraph("<b>RUN ID:</b>", meta_label_style),
@@ -241,8 +260,8 @@ def build_forensic_report_pdf(report_data: Dict[str, Any]) -> bytes:
             [
                 Paragraph("<b>GENERATED AT:</b>", meta_label_style),
                 Paragraph(_safe_str(report_data.get("created_at")), meta_val_style),
-                Paragraph("<b>VALIDATION STATUS:</b>", meta_label_style),
-                Paragraph("<b>IMMUTABLE & VERIFIED</b>", meta_val_style),
+                Paragraph("<b>ANALYSIS STATUS:</b>", meta_label_style),
+                Paragraph(f"<b>{report_data.get('analysis_status', 'PARTIAL').upper()} (Conf: {int(conf * 100)}%)</b>", meta_val_style),
             ],
         ]
 

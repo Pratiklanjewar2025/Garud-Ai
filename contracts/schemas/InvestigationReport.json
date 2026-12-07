@@ -65,6 +65,26 @@
     "risk_severity": {
       "$ref": "#/$defs/severity"
     },
+    "risk_level": {
+      "$ref": "#/$defs/severity"
+    },
+    "verdict": {
+      "type": "string",
+      "enum": ["benign", "suspicious", "malicious", "inconclusive"]
+    },
+    "analysis_status": {
+      "type": "string",
+      "enum": ["complete", "partial", "failed"]
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "evidence_summary": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
     "summary": {
       "type": "string"
     },

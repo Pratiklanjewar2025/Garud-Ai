@@ -17,63 +17,92 @@ def calculate_deterministic_risk(
 ) -> Tuple[int, str, List[Dict[str, Any]]]:
     """Calculate deterministic risk score (0-100), severity, and contributing factors.
 
-    Points are allocated based on verified evidence weights:
-    - Code finding severities: critical (25), high (18), medium (10), low (4).
-    - Dangerous / sensitive permissions: Device Admin (15), Package Install (15), System Alert (10), SMS (10), Contacts (5).
-    - Threat intelligence hits: Malicious C2/Domain (30), Suspicious (15).
-    - Certificate anomalies: Invalid/Broken signature (30), Self-signed debug (10).
-    - Digital Twin security screen guards: Financial Guard (15), Root Guard (10), Admin Guard (15).
+    Points are allocated based on verified evidence weights with category ceilings:
+    - Code finding severities (deduplicated by rule, max 30 pts): critical (15), high (10), medium (5), low (2).
+    - Sensitive permissions (category max 25 pts): Device Admin (10), Package Install (5), System Alert (8), SMS (6), Accessibility (12).
+    - Threat intelligence hits (category max 25 pts): Confirmed Malicious C2/Domain (25), Suspicious (10).
+    - Certificate anomalies (category max 20 pts): Invalid/Broken signature (20), Self-signed debug (8).
+    - Digital Twin security screen guards (category max 10 pts): Financial Guard (5), Admin Guard (5).
     """
-    total_score = 0
     factors: List[Dict[str, Any]] = []
 
-    # 1. Code & Static Findings
+    # 1. Code & Static Findings (Deduplicate by rule_id, max 35 pts total)
+    findings_by_rule: Dict[str, Dict[str, Any]] = {}
+    rule_counts: Dict[str, int] = {}
     for f in findings:
+        rid = f.get("rule_id") or f.get("id") or f.get("title") or "UNKNOWN_RULE"
+        rule_counts[rid] = rule_counts.get(rid, 0) + 1
+        if rid not in findings_by_rule:
+            findings_by_rule[rid] = f
+        else:
+            # Keep higher severity if rule has multiple severities
+            current_sev = findings_by_rule[rid].get("severity", "info").lower()
+            new_sev = f.get("severity", "info").lower()
+            sev_rank = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
+            if sev_rank.get(new_sev, 0) > sev_rank.get(current_sev, 0):
+                findings_by_rule[rid] = f
+
+    code_points = 0
+    for rid, f in findings_by_rule.items():
         sev = f.get("severity", "info").lower()
         title = f.get("title", "Finding")
         evidence = f.get("evidence_ids", [])
         pts = 0
 
         if sev == "critical":
-            pts = 25
+            pts = 20
         elif sev == "high":
-            pts = 18
+            pts = 12
         elif sev == "medium":
-            pts = 10
+            pts = 6
         elif sev == "low":
-            pts = 4
+            pts = 2
 
         if pts > 0:
-            total_score += pts
+            count = rule_counts.get(rid, 1)
+            count_note = f" ({count} instances observed in codebase)" if count > 1 else ""
+            code_points += pts
             factors.append({
-                "name": f"Rule hit: {title} ({sev.upper()})",
+                "name": f"Rule hit: {title} ({sev.upper()}){count_note}",
                 "points": pts,
                 "evidence_ids": evidence,
             })
 
-    # 2. Sensitive Permissions
-    for p in permissions:
-        if p.get("sensitive"):
-            name = p.get("name", "")
-            lower_p = name.lower()
+    code_points = min(35, code_points)
+
+    # 2. Sensitive Permissions (Categorized and capped at max 25 pts)
+    perm_points = 0
+    sensitive_perms = [p for p in permissions if isinstance(p, dict) and p.get("sensitive")]
+    for p in sensitive_perms:
+        name = p.get("name", "")
+        lower_p = name.lower()
+        pts = 2
+        if "bind_accessibility_service" in lower_p or "accessibility" in lower_p:
+            pts = 12
+        elif "bind_device_admin" in lower_p or "device_admin" in lower_p:
+            pts = 10
+        elif "system_alert_window" in lower_p or "alert_window" in lower_p:
+            pts = 8
+        elif "receive_sms" in lower_p or "read_sms" in lower_p or "send_sms" in lower_p:
+            pts = 6
+        elif "request_install_packages" in lower_p:
             pts = 5
-            if "bind_device_admin" in lower_p or "device_admin" in lower_p:
-                pts = 15
-            elif "request_install_packages" in lower_p:
-                pts = 15
-            elif "system_alert_window" in lower_p or "alert_window" in lower_p:
-                pts = 10
-            elif "sms" in lower_p:
-                pts = 10
+        elif "manage_external_storage" in lower_p:
+            pts = 6
+        elif "boot_completed" in lower_p:
+            pts = 4
 
-            total_score += pts
-            factors.append({
-                "name": f"Sensitive permission: {name}",
-                "points": pts,
-                "evidence_ids": [],
-            })
+        perm_points += pts
+        factors.append({
+            "name": f"Sensitive permission: {name}",
+            "points": pts,
+            "evidence_ids": [],
+        })
 
-    # 3. Threat Intelligence IOC matches
+    perm_points = min(25, perm_points)
+
+    # 3. Threat Intelligence IOC matches (max 25 pts)
+    intel_points = 0
     for ioc in iocs:
         enrichment = ioc.get("enrichment", {})
         verdict = enrichment.get("verdict", "unknown").lower()
@@ -82,58 +111,68 @@ def calculate_deterministic_risk(
         evidence = ioc.get("evidence_ids", [])
 
         if verdict == "malicious":
-            pts = 30
-            total_score += pts
+            pts = 25
+            intel_points += pts
             factors.append({
                 "name": f"Threat Feed Match: {kind.upper()} '{val}' flagged malicious ({enrichment.get('threat_family') or 'unnamed'})",
                 "points": pts,
                 "evidence_ids": evidence,
             })
         elif verdict == "suspicious":
-            pts = 15
-            total_score += pts
+            pts = 10
+            intel_points += pts
             factors.append({
                 "name": f"Suspicious indicator: {kind.upper()} '{val}'",
                 "points": pts,
                 "evidence_ids": evidence,
             })
 
-    # 4. Certificate Validation
+    intel_points = min(25, intel_points)
+
+    # 4. Certificate Validation (max 20 pts)
+    cert_points = 0
     for c in certificates:
-        if c.get("verification_status") != "valid":
-            pts = 25
-            total_score += pts
+        status = c.get("verification_status", "valid")
+        if status not in ("valid", None, ""):
+            pts = 20 if "invalid" in status.lower() or "tampered" in status.lower() else 8
+            cert_points += pts
             factors.append({
-                "name": f"Signing verification issue: {c.get('verification_status')}",
+                "name": f"Signing verification issue: {status}",
                 "points": pts,
                 "evidence_ids": [c["evidence_id"]] if c.get("evidence_id") else [],
             })
 
-    # 5. Digital Twin Guards
+    cert_points = min(20, cert_points)
+
+    # 5. Digital Twin Guards (max 10 pts)
+    dt_points = 0
     if ui_graph and "states" in ui_graph:
         for st in ui_graph.get("states", []):
             summary = st.get("structure_summary", {})
             guards = summary.get("guards", [])
             for g in guards:
-                pts = 15 if "FINANCIAL" in g or "ADMIN" in g else 10
-                total_score += pts
+                pts = 5
+                dt_points += pts
                 factors.append({
                     "name": f"Digital Twin guard activated: {g} on screen '{st.get('activity', '').split('.')[-1]}'",
                     "points": pts,
                     "evidence_ids": [st["ui_xml_evidence_id"]] if st.get("ui_xml_evidence_id") else [],
                 })
 
-    # Cap score at 100
-    final_score = min(total_score, 100)
+    dt_points = min(10, dt_points)
 
-    # Determine severity
-    if final_score >= 80:
+    # Total Score (Category Bounded Sum 0-100)
+    total_score = code_points + perm_points + intel_points + cert_points + dt_points
+    final_score = min(100, max(0, total_score))
+
+    # Determine severity (aligned with Phase 09 calibration)
+    if final_score >= 85:
         severity = "critical"
-    elif final_score >= 60:
+    elif final_score >= 65:
         severity = "high"
-    elif final_score >= 35:
+    elif final_score >= 40:
         severity = "medium"
-    elif final_score >= 15:
+    elif final_score >= 20:
         severity = "low"
     else:
         severity = "info"

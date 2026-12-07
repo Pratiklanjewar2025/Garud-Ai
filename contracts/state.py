@@ -10,9 +10,9 @@ StageResult = Literal["pending", "running", "completed", "partial", "failed", "u
 
 _NORMAL = {
     "queued": {"intake"},
-    "intake": {"static"},
+    "intake": {"dynamic", "static"},
+    "dynamic": {"static", "correlation"},
     "static": {"dynamic", "correlation"},
-    "dynamic": {"correlation"},
     "correlation": {"scored"},
     "scored": {"reported"},
     "reported": set(),

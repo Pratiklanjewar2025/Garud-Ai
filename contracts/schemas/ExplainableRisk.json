@@ -27,6 +27,11 @@
     "run_id": { "type": "string", "format": "uuid" },
     "risk_score": { "type": "integer", "minimum": 0, "maximum": 100 },
     "severity": { "type": "string", "enum": ["info", "low", "medium", "high", "critical"] },
+    "risk_level": { "type": "string", "enum": ["info", "low", "medium", "high", "critical"] },
+    "verdict": { "type": "string", "enum": ["benign", "suspicious", "malicious", "inconclusive"] },
+    "analysis_status": { "type": "string", "enum": ["complete", "partial", "failed"] },
+    "evidence_summary": { "type": "array", "items": { "type": "string" } },
+    "limitations": { "type": "array", "items": { "type": "string" } },
     "completeness_score": { "type": "integer", "minimum": 0, "maximum": 100 },
     "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
     "factors": {
